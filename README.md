@@ -7,6 +7,8 @@ Desktopowa aplikacja inżynierska w Rust do projektowania **pneumatycznych silni
 > razem z przekładnią planetarną oraz podgląd 3D całego złożenia w aplikacji.
 > Wartości oznaczone ❓ (lista niżej, „Otwarte kwestie”) są tymczasowe.
 
+![Projekt silnika — przekrój, wyniki i diagnostyka](zrzuty/projekt_silnika.png)
+
 ---
 
 ## Co program będzie liczył
@@ -29,10 +31,47 @@ Presety startowe: **MICRO Ø22 mm**, **STANDARD Ø40 mm**, **HEAVY Ø70 mm**.
 
 ---
 
+## Zrzuty ekranu
+
+Wszystkie zrzuty pokazują preset STANDARD Ø40 mm z przekładnią i = 4.
+
+**Projekt silnika z wykonalnymi wariantami.** Lewy panel zawiera kierunek obrotów, listę wariantów
+z przyciskiem „Zastosuj” i suwaki z kolorowymi strefami. Na środku jest przekrój z łopatkami
+i portami, po prawej wymiary, obroty i zasilanie. Na dole diagnostyka z odnośnikami do wzorów.
+
+![Wykonalne warianty](zrzuty/warianty.png)
+
+**Przekładnia planetarna.** Cel na wyjściu i auto-dobór stopni, koła każdego stopnia oraz schemat
+zazębienia ewolwentowego.
+
+![Przekładnia](zrzuty/przekladnia.png)
+
+**Podgląd 3D złożenia** z modelu OpenSCAD: całość i przekrój połówkowy.
+
+![Podgląd 3D](zrzuty/podglad_3d.png)
+
+![Podgląd 3D — przekrój](zrzuty/podglad_3d_przekroj.png)
+
+**Części i BOM.** Wał silnika i wał wyjściowy, łożyska z trwałością L10h, uszczelnienia i lista części.
+
+![Części i BOM](zrzuty/czesci_bom.png)
+
+**DFM H2D / Saturn.** Wymiary CAD po korektach dla klasy wielkości i tabela drukarek oraz materiałów.
+
+![DFM](zrzuty/dfm.png)
+
+**Stanowisko i eksport.** Zapis projektu, raporty, generowanie STL i arkusz porównania pomiarów
+z modelem.
+
+![Stanowisko i eksport](zrzuty/stanowisko.png)
+
+---
+
 ## Źródła
 
 Fizyka, wzory, katalogi części, reguły DFM i trzy przykłady liczbowe pochodzą z opracowania
-`zwiad.pdf` (dokument zewnętrzny, nie jest częścią repozytorium). Każdy wzór i każda liczba w kodzie
+`zwiad.pdf`. Jego treść jest w repozytorium jako [`data/Dane.md`](data/Dane.md), razem z opisem,
+jak program rozstrzyga luki i sprzeczności w PDF. Każdy wzór i każda liczba w kodzie
 ma odnośnik do niego (np. „wzór 12”, „rozdz. 4”) albo do rozstrzygnięcia D1–D31 opisanego
 w komentarzu przy implementacji. Założenia konstrukcyjne modelu 3D są w `cad/README.md` ([ZAŁ.]).
 
