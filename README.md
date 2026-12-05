@@ -1,0 +1,167 @@
+# Pneumatic Vane Motor Studio
+
+Desktopowa aplikacja inżynierska w Rust do projektowania **pneumatycznych silników łopatkowych drukowanych w 3D** (FDM + mSLA): od średnicy korpusu albo wymaganego obciążenia do pełnej geometrii, osiągów, przekładni planetarnej, doboru części znormalizowanych i zaleceń DFM.
+
+> **Status projektu:** Etap 6 zakończony — obliczenia (52 testy w workspace), GUI w stylu
+> „Industrial Dark Mode”, eksport projektu (JSON), raportów (Markdown/CSV) i modelu 3D (STL)
+> razem z przekładnią planetarną oraz podgląd 3D całego złożenia w aplikacji.
+> Wartości oznaczone ❓ (lista niżej, „Otwarte kwestie”) są tymczasowe.
+
+---
+
+## Co program będzie liczył
+
+| Ścieżka | Wejście | Wynik |
+|---|---|---|
+| **B** — od średnicy | D_ext i proporcje (κ_r, λ_L, z, b_v, α_v…) | geometria statora/rotora, V_g, n₀, M_stall, P_max, kontrola kolizji rowków z wałem |
+| **A** — od obciążenia | M_out, n_out + geometria | przełożenie i, wymagane ciśnienie p_req, zużycie powietrza Q_air, czas pracy ze zbiornika |
+| **C** — zasilanie | p_komp, wąż (d, L, Σζ) | iteracyjny spadek ciśnienia na wężu, p_rob, skalowanie charakterystyki dla 2–8 bar |
+
+Dodatkowo:
+
+- **Dobór części znormalizowanych** — wał (HMH, docisk D-shaft, wpust DIN 6885), łożyska kulkowe/igiełkowe (L10h ≥ 2000 h, reguła -ZZ / -2RS), O-ringi pokryw, uszczelnienie wału (O-ring / X-ring / simmering) z wymiarami rowków.
+- **Weryfikator przekładni planetarnej** — warunki montażu i sąsiedztwa, grubość wieńca, piasta koła słonecznego, naprężenia Lewisa przy utyku.
+- **DFM** — korekty CAD i materiały dla Bambu Lab H2D (FDM) oraz Elegoo Saturn 4 Ultra 16K (mSLA).
+- **Diagnostyka** — ustrukturyzowane komunikaty `Info` / `Warning` / `CriticalError` dla każdego warunku granicznego.
+- **Eksport** — projekt i wyniki do JSON, raport BOM + DFM do Markdown / CSV.
+
+Presety startowe: **MICRO Ø22 mm**, **STANDARD Ø40 mm**, **HEAVY Ø70 mm**.
+
+---
+
+## Źródła
+
+Fizyka, wzory, katalogi części, reguły DFM i trzy przykłady liczbowe pochodzą z opracowania
+`zwiad.pdf` (dokument zewnętrzny, nie jest częścią repozytorium). Każdy wzór i każda liczba w kodzie
+ma odnośnik do niego (np. „wzór 12”, „rozdz. 4”) albo do rozstrzygnięcia D1–D31 opisanego
+w komentarzu przy implementacji. Założenia konstrukcyjne modelu 3D są w `cad/README.md` ([ZAŁ.]).
+
+---
+
+## Struktura (Cargo Workspace)
+
+```
+pneumatyczny_silnik_lopatkowy/
+├─ Cargo.toml              # [workspace]
+├─ run.sh                  # GUI | stl | raport | test
+├─ cad/                    # model OpenSCAD: pvm_motor.scad, build.sh, README (założenia [ZAŁ.])
+│  └─ build/<wariant>/     # params.scad, stl/, asm/ (podgląd 3D), raport.txt, projekt.json
+└─ crates/
+   ├─ pvm-core/            # czysta biblioteka obliczeniowa, zero zależności UI
+   │  ├─ src/
+   │  │  ├─ physics/       # geometria, V_g, przepływ, wąż, osiągi, skalowanie
+   │  │  ├─ parts/         # katalogi + dobór wału, łożysk, uszczelnień
+   │  │  ├─ design.rs      # ścieżki B i C → DesignReport
+   │  │  ├─ gearbox.rs     # przekładnia planetarna, Lewis
+   │  │  ├─ gear_profile.rs# zarysy ewolwentowe, fazy zazębienia
+   │  │  ├─ report.rs      # BOM / DFM → Markdown, CSV
+   │  │  └─ dfm.rs, diagnostics.rs, units.rs, error.rs …
+   │  └─ tests/            # regresja MICRO / STANDARD / HEAVY, zazębienie, raporty, przypadki brzegowe
+   ├─ pvm-gui/             # eframe / egui / egui_plot
+   │  └─ src/
+   │     ├─ tabs/          # Projekt silnika | Przekładnia | Podgląd 3D | Części & BOM | DFM | Stanowisko & eksport
+   │     ├─ widgets/       # przekrój 2D, schemat przekładni, podgląd 3D, wykresy, panel diagnostyki
+   │     ├─ model3d.rs     # wczytywanie STL + złożenie z asm/place.txt
+   │     └─ theme.rs       # Industrial Dark Mode
+   └─ pvm-cad/             # pvm-core → params.scad / projekt.json
+```
+
+### Zasady inżynierskie
+
+- Wewnątrz `pvm-core` wyłącznie **układ SI** (m, Pa, N·m, m³/s); mm, bar, mNm, obr/min i l/min tylko na granicy wejścia/wyjścia.
+- Ciśnienia `p_komp`, `p_rob`, `p_th`, `p_req` to **nadciśnienia**.
+- Brak `unwrap()` / `expect()` w `pvm-core`; błędy przez `thiserror`.
+- Błąd wejścia → `Result::Err(PvmError)`; przekroczenie granicy inżynierskiej → diagnostyka (obliczenie liczy dalej, ile się da).
+- **TDD**: trzy przykłady z rozdz. 4 `zwiad.pdf` jako testy regresyjne (tolerancje: 0.5 % dla wzorów bezpośrednich, 1.5 % dla łańcucha p_rob → Q_air → Δp, dobory katalogowe dokładnie).
+
+---
+
+## Budowanie i uruchamianie
+
+Wymagania: stabilny Rust (edition 2024, rustup).
+
+```bash
+cargo test -p pvm-core          # testy regresyjne i brzegowe
+cargo clippy --all-targets       # lint (unwrap/expect zabronione)
+cargo run  -p pvm-gui --release # aplikacja desktopowa
+cargo run -p pvm-core --example raport -- standard   # raport Markdown presetu na stdout
+cad/build.sh standard            # model 3D + STL (wymaga openscad), szczegóły: cad/README.md
+```
+
+---
+
+## Obsługa GUI
+
+| Akcja | Gdzie | Skrót |
+|---|---|---|
+| Otwórz / zapisz projekt (JSON) | menu PLIK, zakładka Stanowisko & eksport | Ctrl+O / Ctrl+S / Ctrl+Shift+S |
+| Raport Markdown | menu PLIK, zakładka Części | Ctrl+E |
+| BOM CSV, tabela DFM CSV | menu PLIK, zakładki Części i DFM | — |
+| Model 3D (STL) | menu PLIK, zakładka Stanowisko & eksport → „Generuj STL” | — |
+
+Pliki CSV mają separator `;` i BOM UTF-8, więc otwierają się poprawnie w polskim Excelu.
+Eksport STL zapisuje projekt w `cad/projects/<nazwa>.json` i uruchamia `cad/build.sh` w tle (ok. 1 min).
+Wynik trafia do `cad/build/<nazwa>/stl/`.
+
+**Podgląd 3D** (zakładka „Podgląd 3D”) pokazuje całe złożenie z ostatniego eksportu: silnik,
+przekładnię, łożyska i śruby. Obraz rysuje procesor, więc karta graficzna nie jest potrzebna.
+Obsługa: LPM obrót, PPM przesunięcie, kółko zoom. Do dyspozycji są przekrój połówkowy, rozstrzelenie,
+półprzezroczysty korpus i widoczność grup części. Po zmianie parametrów pojawia się
+„MODEL NIEAKTUALNY” i model przebudowuje się sam po 1,5 s bez zmian (opcja „przebudowuj
+automatycznie”, OpenSCAD zajmuje ok. 1–2 min). Do tego czasu widać poprzednią wersję.
+
+**Przekładnia wielostopniowa** (zakładka „Przekładnia”) działa tak:
+- Wpisujesz przełożenie i albo obroty wyjścia n_out, a program dobiera liczbę stopni i koła.
+- Jeden stopień ma i = 3–6, powyżej program dodaje kolejne, najwyżej 4 stopnie.
+- Każdy stopień sprawdzany jest osobno wzorem Lewisa, z momentem z wyjścia poprzedniego stopnia.
+- Koła dobranych stopni można potem poprawiać ręcznie, a stopnie dodawać i usuwać.
+- Bez GUI: `./run.sh przekladnia standard 20 cad/projects/i20.json`, potem `./run.sh stl cad/projects/i20.json`.
+- Projekt JSON można otworzyć od razu poleceniem `./run.sh projekt.json`.
+
+**Suwaki parametrów** mają kolorowy pasek liczony na bieżąco. Program przelicza cały projekt w 64
+punktach zakresu suwaka, a pozostałe ustawienia zostawia bez zmian. Zielone oznacza OK, żółte
+ostrzeżenie albo wyjście poza zakres z zwiad.pdf, czerwone błąd. Po najechaniu na pasek widać, co się
+psuje w danym miejscu. Liczenie idzie w tle, a przy włączonym auto-doborze przekładnia jest dobierana
+w każdym punkcie.
+
+**Rowki łopatek:** program sprawdza najcieńsze miejsce rotora między sąsiednimi rowkami, z tym samym
+minimum wydruku co piasta (spec. D6). Rowki, które nachodzą na siebie, to błąd krytyczny.
+
+**Silnik dwukierunkowy** (na samej górze lewego panelu: „Kierunek obrotów” → „⇄ w obie strony”) ma rowki promieniowe, porty A/B
+i wydech dolny. Na przekroju przełącza się kierunek zasilania. Rowki promieniowe sięgają bliżej wału,
+więc zwykle trzeba zwiększyć κ_r (STANDARD: κ_r ≥ 0.86).
+
+**Wykonalne warianty** (lewy panel, pod kierunkiem obrotów) przeszukują siatkę z, κ_r, α_v, λ_L,
+b_v i średnicy wlotu, czyli kilka tysięcy przeliczeń. Korpus, materiał, zasilanie i wał zostają bez
+zmian. Na liście są tylko warianty bez błędów krytycznych, z przekładnią dobraną na nowo, jeśli jest
+auto-dobór. Kolejność wyznacza wybrany cel (moc, moment albo najmniej powietrza na wat), a liczba uwag
+jest podana obok. Lista zawsze zawiera obecny projekt do porównania i najlepszy wariant bez uwag, jeśli
+taki istnieje. Kod: `pvm_core::optimize`, bez nowych wzorów, bo każdy kandydat to zwykłe `design()`.
+
+## Plan prac
+
+| Etap | Zakres | Status |
+|---|---|---|
+| 1 | Analiza `zwiad.pdf`, specyfikacja danych, architektura | ✅ gotowe (specyfikacja wchłonięta w kod i testy) |
+| 2 | `pvm-core` + testy z przykładów MICRO / STANDARD / HEAVY | ✅ gotowe |
+| 3 | `pvm-gui`: presety, suwaki, przekrój 2D z podświetleniem kolizji, wykresy | ✅ gotowe |
+| 3b | Model 3D silnika (OpenSCAD → STL), `pvm-cad` | ✅ gotowe |
+| 4 | Eksport BOM / DFM (Markdown, CSV), projekt JSON, STL z GUI, motyw Industrial Dark | ✅ gotowe (36 testów) |
+| 5 | Zazębienie ewolwentowe (schemat + 3D), przekładnia w STL, zakładka „Podgląd 3D” | ✅ gotowe (42 testy) |
+| 6 | Przekładnia wielostopniowa: dobór do zadanego przełożenia, weryfikacja per stopień, 3D | ✅ gotowe (52 testy) |
+
+### Otwarte kwestie (wartości tymczasowe w kodzie)
+
+Wymagają danych od autora projektu (w kodzie przy każdej z nich jest komentarz z kodem D…):
+
+- **D19a** — źródło zginania ≈ 6 Nm na wale wyjściowym w przykładzie HEAVY,
+- **D29** — pełne korekty średnicy czopa pokrywy (komórka tabeli ucięta w PDF),
+- **D30** — R_m dla PA12-CF i żywicy Tough 2.0,
+- **D5, D12, D15, D24, D26** — głębokość wycięć w ściance, tarcie poza zakresem Blasiusa, próg piasty słonecznego, łożyska satelitów, katalog O-ringów.
+
+---
+
+## Drukarki i materiały docelowe
+
+- **Bambu Lab H2D** (FDM): korpus, pokrywy, rotor (Ø40+), łopatki, koła zębate — PA12-CF (alternatywy: PET-CF, PC, PA6-CF), uszczelki TPU.
+- **Elegoo Saturn 4 Ultra 16K** (mSLA): tuleja statora (gładź cylindra), elementy MICRO — żywica High-Temp / Engineering Rigid, Tough 2.0.

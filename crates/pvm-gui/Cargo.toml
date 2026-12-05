@@ -1,0 +1,18 @@
+[package]
+name = "pvm-gui"
+description = "Pneumatic Vane Motor Studio — aplikacja desktopowa (egui)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+pvm-core = { path = "../pvm-core" }
+eframe = "0.38"
+rfd = "0.18"
+serde_json.workspace = true
+egui = "0.38"
+egui_plot = "0.39"
+
+[lints]
+workspace = true
