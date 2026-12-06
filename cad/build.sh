@@ -32,12 +32,31 @@ PARTS=(stator rotor vane cover_front cover_rear shaft)
 G_N="$(sed -n 's/^g_n = \([0-9]*\);.*/\1/p' "$OUT/params.scad")"
 if [[ "${G_N:-0}" -gt 0 ]]; then
   PARTS+=(sun_gear)
-  for ((k = 1; k <= G_N; k++)); do PARTS+=("ring_gear_$k" "carrier_$k" "planet_gear_$k"); done
+  for ((k = 1; k <= G_N; k++)); do PARTS+=("ring_gear_$k" "carrier_$k" "planets_$k"); done
   PARTS+=(gear_cover output_shaft)
 fi
 for p in "${PARTS[@]}"; do
   echo ">> stl/$p.stl"
   openscad -q -D "part=\"$p\"" -o "$OUT/stl/$p.stl" "$OUT/motor.scad"
+done
+# Zamienniki części kupnych do próbnego montażu z samego druku (cad/README.md, założenie 18)
+mkdir -p "$OUT/stl/zamienniki"
+SUB=(snap_pins print_bearings_motor)
+if [[ "${G_N:-0}" -gt 0 ]]; then
+  SUB+=(print_bearings_output)
+  # k-ty element listy z params.scad, np. arr g_d_fp 2 → druga wartość z „g_d_fp = [a, b];”
+  arr() { sed -n "s/^$1 = \[\(.*\)\];.*/\1/p" "$OUT/params.scad" | tr -d ' ' | cut -d, -f"$2"; }
+  for ((k = 1; k <= G_N; k++)); do
+    SUB+=("planet_pins_$k")
+    # tuleja tylko tam, gdzie satelita ma gniazdo HK (ścianka pod zębami ≥ 1.2 mm, jak w pvm_motor.scad)
+    if awk -v f="$(arr g_d_fp "$k")" -v d="$(arr planet_bearing_D "$k")" 'BEGIN { exit !(d > 0 && (f - d) / 2 >= 1.2) }'; then
+      SUB+=("planet_bushings_$k")
+    fi
+  done
+fi
+for p in "${SUB[@]}"; do
+  echo ">> stl/zamienniki/$p.stl"
+  openscad -q -D "part=\"$p\"" -o "$OUT/stl/zamienniki/$p.stl" "$OUT/motor.scad"
 done
 # Części w położeniu montażowym (tylko do podglądu 3D)
 ASM=(vanes_asm purchased_asm)

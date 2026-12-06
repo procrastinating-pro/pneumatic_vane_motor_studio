@@ -230,6 +230,9 @@ fn params(r: &DesignReport) -> Result<String, String> {
             o.num("seal_cs", mm(cs), "pierścień wału: grubość sznura");
         }
     }
+    o.line("");
+    o.line("// --- Części drukowane do próbnego montażu ---");
+    o.num("pb_gap", mm(r.input.print.bearing_gap), "łożysko drukowane: łączny luz wałeczek–bieżnie (suwak w GUI)");
     gearbox_params(&mut o, r, d.gear_flank_offset, d.bearing_seat_cad.map_or(0.0, |s| s - b.outer_d))?;
     o.line("");
     o.int("size_class", match r.size_class {

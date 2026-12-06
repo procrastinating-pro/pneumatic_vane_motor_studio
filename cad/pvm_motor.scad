@@ -411,6 +411,107 @@ module purchased_parts() {
     }
 }
 
+// ------------------------------------------------------------ części drukowane do próbnego montażu
+// [ZAŁ.] Zamienniki części kupnych, żeby złożyć cały model z samego druku (próba montażu,
+// wyłapanie kolizji). Nie przenoszą obciążeń roboczych: łożyska drukowane tylko do obracania
+// ręką i krótkich prób na niskim ciśnieniu, kołki zatrzaskowe nie trzymają ciśnienia komory.
+
+plate_gap = 3;   // odstęp części na stole [mm]
+
+// Satelity: komplet N_p sztuk na stole (jedna część na stopień).
+function planet_tip_d(s) = 2 * max([for (q = g_planet_profile[s]) norm(q)]);
+module planets_plate(s) {
+    for (k = [0 : gn_p[s] - 1]) translate([k * (planet_tip_d(s) + plate_gap), 0, 0]) planet_gear(s);
+}
+
+// Sworznie satelitów (stal → wydruk): leżąco, ze ścięciem 10 % średnicy od spodu (bez podpór).
+function planet_pin_len(s) = t_car(s) + gb_ax + gb_w[s];
+module pin_lying(d, len) {
+    cut = 0.1 * d;
+    translate([0, 0, d / 2 - cut]) difference() {
+        rotate([0, 90, 0]) cylinder(d = d, h = len);
+        translate([-1, -d, -d - d / 2 + cut]) cube([len + 2, 2 * d, d]);
+    }
+}
+module planet_pins_plate(s) {
+    for (k = [0 : gn_p[s] - 1]) translate([0, k * (planet_pin_d[s] + plate_gap), 0]) pin_lying(planet_pin_d[s], planet_pin_len(s));
+}
+// Tuleja zamiast łożyska HK satelity — wałeczki nie zmieszczą się w ściance (D − d)/2 ≈ 2 mm.
+module planet_bushings_plate(s) {
+    for (k = [0 : gn_p[s] - 1]) translate([k * (planet_bearing_D[s] + plate_gap), 0, 0])
+        ring(planet_bearing_D[s], planet_pin_d[s] + 0.15, planet_bearing_B[s]);
+}
+
+// Kołki zatrzaskowe zamiast śrub: łeb z jednej strony, rozcięty zatrzask z drugiej.
+// Drukowane leżąco (spód i wierzch ścięte, warstwy wzdłuż kołka), zatrzask sprężynuje w poziomie.
+snap_d    = bolt_hole - 0.3;              // luz 0.15 na stronę w otworze
+snap_head = bolt_head;
+snap_hh   = max(1.5, 0.6 * bolt_d);       // grubość łba
+snap_t    = 0.8 * snap_d;                 // wysokość po ścięciu (leżąco)
+snap_w    = 0.35 * snap_d;                // szerokość rozcięcia
+snap_lip  = 0.45 * snap_w;                // wystawanie zaczepu na stronę
+snap_lb   = max(2.0, snap_d);             // długość stożka zatrzasku
+snap_x0   = snap_hh + grip + 0.2;         // koniec otworu + luz osiowy 0.2
+module snap_pin() {
+    slot_len = snap_lb + 2 * snap_d;
+    translate([0, 0, snap_t / 2]) intersection() {
+        difference() {
+            rotate([0, 90, 0]) rotate_extrude($fn = 48) polygon([
+                [0, 0], [snap_head / 2, 0], [snap_head / 2, snap_hh], [snap_d / 2, snap_hh],
+                [snap_d / 2, snap_x0], [snap_d / 2 + snap_lip, snap_x0 + 0.4],
+                [snap_d / 2 - 0.2, snap_x0 + snap_lb], [0, snap_x0 + snap_lb]]);
+            translate([snap_x0 + snap_lb - slot_len, -snap_w / 2, -snap_head]) cube([slot_len + 1, snap_w, 2 * snap_head]);
+        }
+        translate([-1, -snap_head, -snap_t / 2]) cube([snap_x0 + snap_lb + 2, 2 * snap_head, snap_t]);
+    }
+}
+module snap_pins_plate() {
+    for (k = [0 : len(bolt_angles) - 1]) translate([0, k * (snap_head + plate_gap), 0]) snap_pin();
+}
+
+// Łożysko wałeczkowe print-in-place: pierścienie z rowkiem V, wałeczki w kształcie podwójnego
+// stożka (trzymają się same osiowo), bez koszyka. Wymiary zewnętrzne d × D × B jak łożysko stalowe.
+// Luz z GUI (pb_gap = łącznie po obu stronach wałeczka); starsze params.scad → 0.2 mm.
+pb_clear = (is_undef(pb_gap) ? 0.2 : pb_gap) / 2;   // luz na stronę: wałeczek–bieżnia
+pb_wall  = 0.8;    // najcieńsza ścianka pierścienia pod rowkiem
+pb_bore  = 0.08;   // otwór drukuje się ciaśniej (korekta jak gniazda łożysk H2D)
+function pb_v(B) = min(0.8, B / 5);
+function pb_ri(d, B) = d / 2 + pb_wall + pb_v(B);
+function pb_ro(D, B) = D / 2 - pb_wall - pb_v(B);
+function pb_rho(d, D, B) = (pb_ro(D, B) - pb_ri(d, B)) / 2 - pb_clear;
+function pb_rollers(d, D, B) =
+    let (rc = (pb_ri(d, B) + pb_ro(D, B)) / 2)
+    floor(2 * PI * rc / (2 * (pb_rho(d, D, B) + pb_v(B)) + 0.4));
+function pb_ok(d, D, B) = pb_rho(d, D, B) >= 0.9;
+module printed_bearing(d, D, B) {
+    v = pb_v(B);
+    ri = pb_ri(d, B);
+    ro = pb_ro(D, B);
+    rho = pb_rho(d, D, B);
+    if (!pb_ok(d, D, B)) {
+        // za mało miejsca na wałeczki — tuleja ślizgowa (obraca się na wale)
+        ring(D, d + pb_bore + 0.2, B);
+    } else {
+        rotate_extrude($fn = 96) polygon([[d / 2 + pb_bore / 2, 0], [ri, 0], [ri - v, B / 2], [ri, B], [d / 2 + pb_bore / 2, B]]);
+        rotate_extrude($fn = 96) polygon([[ro, 0], [D / 2, 0], [D / 2, B], [ro, B], [ro + v, B / 2]]);
+        n = pb_rollers(d, D, B);
+        rc = (ri + ro) / 2;
+        for (k = [0 : n - 1]) rotate(k * 360 / n) translate([rc, 0, 0])
+            rotate_extrude($fn = 32) polygon([[0, 0], [rho, 0], [rho + v, B / 2], [rho, B], [0, B]]);
+    }
+}
+module bearings_plate(d, D, B, count = 2) {
+    for (k = [0 : count - 1]) translate([k * (D + plate_gap), 0, 0]) printed_bearing(d, D, B);
+}
+for (b = concat([[bearing_name, d_shaft, bearing_D, bearing_B]],
+               has_gearbox == 1 ? [[out_bearing_name, out_d, out_bearing_D, out_bearing_B]] : []))
+    echo(str("Łożysko drukowane zamiast ", b[0], ": ",
+             pb_ok(b[1], b[2], b[3]) ? str(pb_rollers(b[1], b[2], b[3]), " wałeczków Ø", 2 * pb_rho(b[1], b[2], b[3]), "–", 2 * (pb_rho(b[1], b[2], b[3]) + pb_v(b[3])), " mm, luz łącznie ", 2 * pb_clear, " mm")
+                                     : "tuleja ślizgowa (za mało miejsca na wałeczki)",
+             pb_ok(b[1], b[2], b[3]) && 4 * pb_clear >= pb_v(b[3])
+                 ? str(" — UWAGA: luz ≥ ", pb_v(b[3]) / 2, " mm łącznie, wałeczki wypadną z rowka") : ""));
+echo(str("Kołki zatrzaskowe: ", len(bolt_angles), " × Ø", snap_d, " × ", snap_x0 + snap_lb, " mm (zamiast śrub M", bolt_d, ")"));
+
 // Numer stopnia z nazwy części „<prefiks><1…g_n>” (−1, gdy nie pasuje).
 function stage_of(name, prefix, s = 0) =
     s >= g_n ? -1 : name == str(prefix, s + 1) ? s : stage_of(name, prefix, s + 1);
@@ -487,6 +588,12 @@ else if (part == "section_mid") difference() { assembly(); translate([-100, -100
 else if (part == "section_gear") difference() { assembly(); translate([-200, -200, (z_gear_top(gear_stage - 1) + z_gear_bot(gear_stage - 1)) / 2]) cube([400, 400, 600]); }
 else if (part == "vane") vane();
 else if (stage_of(part, "planet_gear_") >= 0) planet_gear(stage_of(part, "planet_gear_"));
+else if (stage_of(part, "planets_") >= 0) planets_plate(stage_of(part, "planets_"));
+else if (stage_of(part, "planet_pins_") >= 0) planet_pins_plate(stage_of(part, "planet_pins_"));
+else if (stage_of(part, "planet_bushings_") >= 0) planet_bushings_plate(stage_of(part, "planet_bushings_"));
+else if (part == "snap_pins") snap_pins_plate();
+else if (part == "print_bearings_motor") bearings_plate(d_shaft, bearing_D, bearing_B);
+else if (part == "print_bearings_output") bearings_plate(out_d, out_bearing_D, out_bearing_B);
 else if (part == "vanes_asm") vanes_in_place();
 else if (part == "planets_asm") translate(rotor_pos) planets_in_place();
 else if (part == "purchased_asm") purchased_parts();

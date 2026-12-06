@@ -132,6 +132,22 @@ pub struct SealingInput {
     pub cover_cs: Option<f64>,
 }
 
+/// Domyślny łączny luz łożysk drukowanych (oba boki wałeczka razem) [m].
+pub const PRINT_BEARING_GAP_DEFAULT: f64 = 0.2e-3;
+
+/// Ustawienia części drukowanych do próbnego montażu (tylko CAD, nie wpływają na obliczenia).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PrintInput {
+    /// Łączny luz wałeczek–bieżnie w łożysku drukowanym (wewnętrzna + zewnętrzna) [m].
+    pub bearing_gap: f64,
+}
+
+impl Default for PrintInput {
+    fn default() -> Self {
+        Self { bearing_gap: PRINT_BEARING_GAP_DEFAULT }
+    }
+}
+
 /// Kompletne wejście projektu (serializowane do JSON).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DesignInput {
@@ -145,6 +161,9 @@ pub struct DesignInput {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub gearbox_next: Vec<PlanetarySpec>,
     pub sealing: SealingInput,
+    /// Części drukowane do próbnego montażu; starsze pliki projektu → wartości domyślne.
+    #[serde(default)]
+    pub print: PrintInput,
 }
 
 /// Presety startowe = warianty liczbowe z rozdz. 4 zwiad.pdf.
@@ -244,6 +263,7 @@ impl DesignInput {
             gearbox: None,
             gearbox_next: Vec::new(),
         sealing: SealingInput::default(),
+        print: PrintInput::default(),
         }
     }
 }
@@ -300,6 +320,7 @@ fn micro() -> DesignInput {
         gearbox: None,
         gearbox_next: Vec::new(),
         sealing: SealingInput::default(),
+        print: PrintInput::default(),
     }
 }
 
@@ -361,6 +382,7 @@ fn standard() -> DesignInput {
         }),
         gearbox_next: Vec::new(),
         sealing: SealingInput::default(),
+        print: PrintInput::default(),
     }
 }
 
@@ -425,5 +447,6 @@ fn heavy() -> DesignInput {
         }),
         gearbox_next: Vec::new(),
         sealing: SealingInput::default(),
+        print: PrintInput::default(),
     }
 }

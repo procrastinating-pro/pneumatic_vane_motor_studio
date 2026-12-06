@@ -565,6 +565,17 @@ pub fn show(
                         });
                         before != *cover
                     });
+                changed |= param(ui, "Luz łożysk drukowanych", "pb_gap",
+                    "Tylko łożyska z druku do próbnego montażu: łączny luz wałeczka do obu bieżni. Mniejszy = sztywniej, ale może się zespawać. Działa po „Przebuduj model”.",
+                    |ui| {
+                        let gap = &mut input.print.bearing_gap;
+                        let mut v = *gap * 1e3;
+                        let r = ui.add(egui::Slider::new(&mut v, 0.05..=0.6).step_by(0.01).suffix(" mm").fixed_decimals(2));
+                        if r.changed() {
+                            *gap = v * 1e-3;
+                        }
+                        r.changed()
+                    });
             });
     });
     changed

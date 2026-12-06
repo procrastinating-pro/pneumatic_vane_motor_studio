@@ -141,6 +141,10 @@ cad/build.sh standard            # model 3D + STL (wymaga openscad), szczegóły
 Pliki CSV mają separator `;` i BOM UTF-8, więc otwierają się poprawnie w polskim Excelu.
 Eksport STL zapisuje projekt w `cad/projects/<nazwa>.json` i uruchamia `cad/build.sh` w tle (ok. 1 min).
 Wynik trafia do `cad/build/<nazwa>/stl/`.
+Satelity są tam jako komplet na jednym stole (`planets_k.stl`). W `stl/zamienniki/` są drukowane
+zamienniki części kupnych do próbnego montażu z samego druku: kołki zatrzaskowe zamiast śrub,
+łożyska wałeczkowe print-in-place, sworznie satelitów i tuleje w miejsce łożysk HK. Służą do sprawdzenia
+pasowań, a nie do pracy pod ciśnieniem (szczegóły: `cad/README.md`, założenie 18).
 
 **Podgląd 3D** (zakładka „Podgląd 3D”) pokazuje całe złożenie z ostatniego eksportu: silnik,
 przekładnię, łożyska i śruby. Obraz rysuje procesor, więc karta graficzna nie jest potrzebna.

@@ -14,12 +14,16 @@ Skrypt:
 1. uruchamia `pvm-cad`, który liczy projekt i zapisuje `cad/build/<wariant>/params.scad`;
 2. tworzy `cad/build/<wariant>/motor.scad` (params + model);
 3. eksportuje `stl/stator.stl, rotor.stl, vane.stl, cover_front.stl, cover_rear.stl, shaft.stl`,
-   a przy wariancie z przekładnią także `sun_gear`, dla każdego stopnia k `ring_gear_k, carrier_k, planet_gear_k`
-   oraz `gear_cover, output_shaft`;
-4. eksportuje do `asm/` części w położeniu montażowym (łopatki, satelity, części kupne) oraz
+   a przy wariancie z przekładnią także `sun_gear`, dla każdego stopnia k `ring_gear_k, carrier_k, planets_k`
+   (komplet N_p satelitów na jednym stole) oraz `gear_cover, output_shaft`;
+4. eksportuje do `stl/zamienniki/` drukowane zamienniki części kupnych do próbnego montażu
+   (założenie 18): `snap_pins` (kołki zatrzaskowe zamiast śrub), `print_bearings_motor` i
+   `print_bearings_output` (po 2 łożyska wałeczkowe print-in-place), `planet_pins_k` (sworznie
+   satelitów), `planet_bushings_k` (tuleje w miejsce HK, tylko gdy satelita ma gniazdo HK);
+5. eksportuje do `asm/` części w położeniu montażowym (łopatki, satelity, części kupne) oraz
    `place.txt` (transformacje „montaż → druk”). Z tego katalogu korzysta zakładka **Podgląd 3D** w GUI;
-5. zapisuje `raport.txt`: grubości pokryw, długość śrub, kontrole ścianek, dane przekładni;
-6. zapisuje `projekt.json`, czyli wejście, z którego powstał model. GUI porównuje je z bieżącym projektem.
+6. zapisuje `raport.txt`: grubości pokryw, długość śrub, kontrole ścianek, dane przekładni;
+7. zapisuje `projekt.json`, czyli wejście, z którego powstał model. GUI porównuje je z bieżącym projektem.
 
 Pojedyncza część lub podgląd:
 
@@ -30,7 +34,8 @@ openscad -D 'part="section_mid"' --camera=0,0,120,0,0,0 --projection=o -o przekr
 ```
 
 `part` = `assembly` | `assembly_cut` | `section_mid` | `section_gear` | `stator` | `rotor` | `vane` | `cover_front` |
-`cover_rear` | `shaft` | `sun_gear` | `planet_gear_k` | `ring_gear_k` | `carrier_k` | `gear_cover` | `output_shaft`
+`cover_rear` | `shaft` | `sun_gear` | `planet_gear_k` | `planets_k` | `ring_gear_k` | `carrier_k` | `gear_cover` |
+`output_shaft` | `snap_pins` | `print_bearings_motor` | `print_bearings_output` | `planet_pins_k` | `planet_bushings_k`
 (k = 1…liczba stopni; `-D gear_stage=k` wybiera stopień dla `section_gear`).
 Części eksportowane są w orientacji do druku (oś Z ‖ oś silnika, łopatka płasko).
 
@@ -104,6 +109,22 @@ Części eksportowane są w orientacji do druku (oś Z ‖ oś silnika, łopatka
     środek łuku leży w odległości R_s − R od osi statora, więc łopatka styka się ze statorem bez
     wcinania się w niego. Całkowita wysokość łopatki nadal wynosi g_row. Obliczenia pvm-core
     zaokrąglenia nie uwzględniają, bo zwiad.pdf go nie opisuje.
+18. **Zamienniki drukowane do próbnego montażu** (`stl/zamienniki/`). Pozwalają złożyć cały model
+    z samego druku i wyłapać kolizje, ale **nie zastępują części kupnych w pracy**:
+    - **Kołki zatrzaskowe** zamiast śrub: Ø = otwór − 0.3 mm, łeb jak DIN 912, długość = chwyt + 0.2 mm,
+      na końcu rozcięty zatrzask (szczelina 0.35·Ø, zaczep 0.45·szczeliny na stronę). Drukowane leżąco,
+      spód i wierzch ścięte do 0.8·Ø, żeby warstwy biegły wzdłuż kołka. Wkłada się je od strony
+      przekładni (jak łby śrub), zatrzask wychodzi za pokrywą tylną. Nie trzymają ciśnienia komory.
+    - **Łożyska wałeczkowe print-in-place** o wymiarach d × D × B łożyska stalowego: pierścienie z rowkiem V
+      (głębokość min(0.8, B/5)), wałeczki w kształcie podwójnego stożka (same trzymają się osiowo),
+      bez koszyka, ścianka pod rowkiem 0.8 mm, łączny luz wałeczka do obu bieżni `pb_gap`
+      = 0.2 mm (suwak „Luz łożysk drukowanych” w panelu „Wał i uszczelnienia”, zapisywany w projekcie;
+      za mały — zrośnie się, za duży — luźne, a od ½ głębokości rowka wałeczki wypadają — build to zgłasza). Otwór + 0.08 mm jak gniazda H2D. Gdy na wałeczki brakuje miejsca (promień < 0.9 mm,
+      np. 684-ZZ w MICRO), powstaje tuleja ślizgowa. Tylko do obracania ręką i krótkich prób na niskim
+      ciśnieniu: przy obrotach roboczych (kilka tysięcy obr/min) szybko się zużyją.
+    - **Łożyska HK satelitów**: drukowana tuleja (wałeczki nie mieszczą się w ściance ≈ 2 mm).
+    - **Sworznie satelitów**: leżąco, ze ścięciem 10 % średnicy od spodu.
+    Zalecenia druku: H2D, PA12-CF albo PETG do prób, dysza 0.4 mm (łożyska lepiej 0.2 mm), bez podpór.
 
 ## Czego model jeszcze nie ma
 
