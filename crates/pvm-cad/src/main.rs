@@ -115,13 +115,15 @@ fn gearbox_params(o: &mut Out, r: &DesignReport, flank_offset: f64, seat_corr: f
     o.num("out_bearing_B", mm(bo.width), "");
     o.num("out_bearing_seat", mm(bo.outer_d + seat_corr), "gniazdo (korekta H2D jak dla łożyska silnika)");
 
-    // Satelity: łożysko z katalogu albo [ZAŁ.] sworzeń Ø3 bez łożyska.
+    // Satelity: łożysko tylko gdy mieści się w satelicie (pvm-core planet_mounts, spec. D24),
+    // inaczej sam sworzeń; [ZAŁ.] Ø3 bez łożyska w katalogu.
+    let mounts = r.planet_mounts();
     let bp: Vec<Option<&pvm_core::parts::bearing::BearingSelection>> =
-        (0..n).map(|k| r.bearings_planet.get(k).and_then(Option::as_ref)).collect();
+        (0..n).map(|k| mounts.get(k).and_then(|m| m.bearing.as_ref())).collect();
     let names: Vec<String> = bp.iter().map(|b| format!("\"{}\"", b.map_or("", |b| b.designation.as_str()))).collect();
-    o.line(&format!("planet_bearing_name = [{}]; // łożysko satelity (opcjonalne)", names.join(",")));
-    o.line(&format!("planet_pin_d = {}; // sworzeń satelity ([ZAŁ.] Ø3 bez łożyska z katalogu)",
-        list(&bp.iter().map(|b| b.map_or(3.0, |b| mm(b.d))).collect::<Vec<_>>())));
+    o.line(&format!("planet_bearing_name = [{}]; // łożysko satelity (\"\" = sworzeń bez łożyska)", names.join(",")));
+    o.line(&format!("planet_pin_d = {}; // sworzeń satelity = otwór łożyska z katalogu",
+        list(&(0..n).map(|k| mounts.get(k).map_or(3.0, |m| mm(m.pin_d))).collect::<Vec<_>>())));
     o.line(&format!("planet_bearing_D = {};", list(&bp.iter().map(|b| b.map_or(0.0, |b| mm(b.outer_d))).collect::<Vec<_>>())));
     o.line(&format!("planet_bearing_B = {};", list(&bp.iter().map(|b| b.map_or(0.0, |b| mm(b.width))).collect::<Vec<_>>())));
     Ok(())

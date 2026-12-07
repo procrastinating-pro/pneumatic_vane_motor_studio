@@ -90,10 +90,26 @@ pub fn show(ui: &mut Ui, app: &mut PvmApp) {
             bearing_row(ui, "Wał silnika (-ZZ)", r.bearings_motor.as_ref());
             if r.gearbox.is_some() {
                 bearing_row(ui, "Wyjście (-2RS)", r.bearings_output.as_ref());
-                let multi = r.bearings_planet.len() > 1;
-                for (k, b) in r.bearings_planet.iter().enumerate() {
+                let mounts = r.planet_mounts();
+                let multi = mounts.len() > 1;
+                for (k, m) in mounts.iter().enumerate() {
                     let role = if multi { format!("Satelity st. {} (HK)", k + 1) } else { "Satelity (HK)".into() };
-                    bearing_row(ui, &role, b.as_ref());
+                    match (&m.bearing, &m.bearing_rejected, m.wall) {
+                        (None, Some(b), Some(w)) => {
+                            ui.label(role);
+                            ui.colored_label(
+                                crate::theme::AMBER,
+                                format!(
+                                    "bez łożyska — {} nie mieści się (ścianka {} < 1.2 mm), sworzeń Ø{:.0}",
+                                    b.designation,
+                                    fmt::mm(w),
+                                    m.pin_d * 1e3
+                                ),
+                            );
+                            ui.end_row();
+                        }
+                        _ => bearing_row(ui, &role, m.bearing.as_ref()),
+                    }
                 }
             }
         });

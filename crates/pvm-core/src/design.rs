@@ -72,7 +72,59 @@ pub struct DesignReport {
     pub diagnostics: Vec<Diagnostic>,
 }
 
+/// [ZAŁ.] Średnica sworznia satelity, gdy w katalogu nie ma łożyska [m].
+pub const PLANET_PIN_D_DEFAULT: f64 = 3.0e-3;
+/// [ZAŁ.] Luz osiowy kół i jarzm (`gb_ax` w cad/pvm_motor.scad) [m].
+pub const GEAR_AXIAL_GAP: f64 = 0.3e-3;
+
+/// Mocowanie satelitów jednego stopnia: sworzeń wciśnięty w jarzmo, satelita na łożysku albo
+/// bezpośrednio na sworzniu. Tę samą decyzję podejmuje model CAD (`planet_hk` w pvm_motor.scad).
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlanetMount {
+    /// Łożysko w satelicie — tylko gdy ścianka pod zębami ≥ `PLANET_WALL_MIN` (spec. D24).
+    pub bearing: Option<BearingSelection>,
+    /// Łożysko z katalogu odrzucone przez zbyt cienką ściankę satelity.
+    pub bearing_rejected: Option<BearingSelection>,
+    /// Ścianka satelity nad gniazdem łożyska katalogowego [m] (jeśli łożysko istnieje).
+    pub wall: Option<f64>,
+    /// Średnica sworznia = otwór łożyska z katalogu, a bez katalogu `PLANET_PIN_D_DEFAULT` [m].
+    pub pin_d: f64,
+    /// Grubość jarzma = długość wcisku sworznia: max(2·t_min,tech, 1.5·d) [m].
+    pub carrier_t: f64,
+    /// Długość sworznia: wcisk + luz osiowy + szerokość koła [m].
+    pub pin_len: f64,
+    /// Liczba satelitów (= liczba sworzni).
+    pub qty: u32,
+}
+
 impl DesignReport {
+    /// Mocowanie satelitów dla każdego stopnia przekładni (pusto bez przekładni).
+    pub fn planet_mounts(&self) -> Vec<PlanetMount> {
+        let Some(train) = &self.gearbox else { return Vec::new() };
+        train
+            .stages
+            .iter()
+            .zip(self.input.gear_stages())
+            .enumerate()
+            .map(|(k, (g, spec))| {
+                let catalog = self.bearings_planet.get(k).and_then(Option::as_ref);
+                let wall = catalog.map(|b| (g.d_fp - b.outer_d) / 2.0);
+                let fits = wall.is_some_and(|w| w >= bearing::PLANET_WALL_MIN - 1e-9);
+                let pin_d = catalog.map_or(PLANET_PIN_D_DEFAULT, |b| b.d);
+                let carrier_t = (2.0 * self.geometry.t_min_tech).max(1.5 * pin_d);
+                PlanetMount {
+                    bearing: catalog.filter(|_| fits).cloned(),
+                    bearing_rejected: catalog.filter(|_| !fits).cloned(),
+                    wall,
+                    pin_d,
+                    carrier_t,
+                    pin_len: carrier_t + GEAR_AXIAL_GAP + spec.b_w,
+                    qty: u32::from(spec.n_p),
+                }
+            })
+            .collect()
+    }
+
     pub fn has(&self, code: DiagCode) -> bool {
         self.diagnostics.iter().any(|d| d.code == code)
     }

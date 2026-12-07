@@ -7,6 +7,7 @@ use std::fmt::Write as _;
 
 use crate::design::DesignReport;
 use crate::diagnostics::Severity;
+use crate::parts::bearing::PLANET_WALL_MIN;
 use crate::physics::flow::{FlowRegime, SpeedLimit};
 
 /// Pozycja listy materiałowej (części kupowane i wał).
@@ -18,6 +19,9 @@ pub struct BomItem {
     /// Skąd wynika dobór (wzór / rozstrzygnięcie).
     pub source: &'static str,
 }
+
+/// [ZAŁ.] Luz satelity na sworzniu bez łożyska (średnicowo, `planet_bore` w pvm_motor.scad) [m].
+const PLANET_PIN_CLEARANCE: f64 = 0.15e-3;
 
 /// Lista materiałowa części znormalizowanych i kupowanych.
 pub fn bom(r: &DesignReport) -> Vec<BomItem> {
@@ -41,30 +45,43 @@ pub fn bom(r: &DesignReport) -> Vec<BomItem> {
             source: "wzory 25–26, D19",
         });
     }
-    let multi = r.bearings_planet.len() > 1;
-    let planets = r.bearings_planet.iter().enumerate().map(|(k, b)| {
-        let role = if multi { format!("Łożysko satelity — stopień {}", k + 1) } else { "Łożysko satelity".into() };
-        (role, b)
-    });
-    for (role, b) in [
-        ("Łożysko wału silnika".to_string(), &r.bearings_motor),
-        ("Łożysko wyjścia".to_string(), &r.bearings_output),
-    ]
-    .into_iter()
-    .chain(planets)
-    {
+    let bearing_spec = |b: &crate::parts::bearing::BearingSelection| {
+        format!("{} ({:.0}×{:.0}×{:.1} mm)", b.designation, b.d * 1e3, b.outer_d * 1e3, b.width * 1e3)
+    };
+    for (role, b) in [("Łożysko wału silnika", &r.bearings_motor), ("Łożysko wyjścia", &r.bearings_output)] {
         if let Some(b) = b {
+            v.push(BomItem { position: role.into(), spec: bearing_spec(b), qty: b.qty, source: "wzór 28" });
+        }
+    }
+    // Satelity: łożysko + sworzeń pod jego otwór albo sam sworzeń (decyzja jak w CAD, planet_mounts).
+    let mounts = r.planet_mounts();
+    let multi = mounts.len() > 1;
+    for (k, m) in mounts.iter().enumerate() {
+        let st = if multi { format!(" — stopień {}", k + 1) } else { String::new() };
+        let pin = format!("Ø{:.0} × {:.1} mm, stal (kołek walcowy ISO 8734 m6, przyciąć)", m.pin_d * 1e3, m.pin_len * 1e3);
+        if let Some(b) = &m.bearing {
             v.push(BomItem {
-                position: role,
-                spec: format!(
-                    "{} ({:.0}×{:.0}×{:.1} mm)",
-                    b.designation,
-                    b.d * 1e3,
-                    b.outer_d * 1e3,
-                    b.width * 1e3
-                ),
+                position: format!("Łożysko satelity{st}"),
+                spec: bearing_spec(b),
                 qty: b.qty,
-                source: "wzór 28",
+                source: "wzór 28, D24",
+            });
+            v.push(BomItem {
+                position: format!("Sworzeń satelity{st}"),
+                spec: format!("{pin} — wcisk w jarzmo, bieżnia {} (d = {:.0} mm)", b.designation, b.d * 1e3),
+                qty: m.qty,
+                source: "[ZAŁ.] CAD: wcisk ≥ 1.5·d",
+            });
+        } else {
+            let why = match (&m.bearing_rejected, m.wall) {
+                (Some(b), Some(w)) => format!("; {} odrzucone — ścianka satelity {:.2} mm < {:.1} mm", b.designation, w * 1e3, PLANET_WALL_MIN * 1e3),
+                _ => "; brak łożyska w katalogu".into(),
+            };
+            v.push(BomItem {
+                position: format!("Sworzeń satelity{st}"),
+                spec: format!("{pin} — wcisk w jarzmo, satelita bez łożyska (otwór Ø{:.2} mm){why}", (m.pin_d + PLANET_PIN_CLEARANCE) * 1e3),
+                qty: m.qty,
+                source: "[ZAŁ.] CAD: wcisk ≥ 1.5·d, D24",
             });
         }
     }
