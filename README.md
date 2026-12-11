@@ -2,7 +2,7 @@
 
 Desktopowa aplikacja inżynierska w Rust do projektowania **pneumatycznych silników łopatkowych drukowanych w 3D** (FDM + mSLA): od średnicy korpusu albo wymaganego obciążenia do pełnej geometrii, osiągów, przekładni planetarnej, doboru części znormalizowanych i zaleceń DFM.
 
-> **Status projektu:** Etap 7 zakończony — obliczenia (75 testów w workspace), GUI w stylu
+> **Status projektu:** Etap 7 zakończony — obliczenia (82 testy w workspace), GUI w stylu
 > „Industrial Dark Mode”, eksport projektu (JSON), raportów (Markdown/CSV) i modelu 3D (STL)
 > razem z przekładnią planetarną i zaworem LEWO–STOP–PRAWO oraz podgląd 3D całego złożenia w aplikacji.
 > Wartości oznaczone ❓ (lista niżej, „Otwarte kwestie”) są tymczasowe.
@@ -22,6 +22,7 @@ Desktopowa aplikacja inżynierska w Rust do projektowania **pneumatycznych silni
 Dodatkowo:
 
 - **Dobór części znormalizowanych** — wał (HMH, docisk D-shaft, wpust DIN 6885), łożyska kulkowe/igiełkowe (L10h ≥ 2000 h, reguła -ZZ / -2RS), O-ringi pokryw, uszczelnienie wału (O-ring / X-ring / simmering) z wymiarami rowków.
+  Łożyska wału silnika i wału wyjściowego można też wybrać ręcznie z katalogu (np. posiadane 626 i 607).
 - **Weryfikator przekładni planetarnej** — warunki montażu i sąsiedztwa, grubość wieńca, piasta koła słonecznego, naprężenia Lewisa przy utyku.
 - **Mocowanie satelitów** — łożysko igiełkowe HK, jeśli ścianka satelity pod nim ma ≥ 1.2 mm; wtedy sworzeń
   ma średnicę bieżni łożyska. W przeciwnym razie satelita obraca się bezpośrednio na sworzniu Ø3 mm
@@ -183,7 +184,9 @@ Wynik trafia do `cad/build/<nazwa>/stl/`.
 Satelity są tam jako komplet na jednym stole (`planets_k.stl`). W `stl/zamienniki/` są drukowane
 zamienniki części kupnych do próbnego montażu z samego druku: kołki zatrzaskowe zamiast śrub,
 łożyska wałeczkowe print-in-place i sworznie satelitów. Sworzeń ma średnicę bieżni łożyska HK
-z BOM i drukowaną tuleję w miejsce łożyska. Gdy łożysko się nie mieści, sworzeń ma Ø3 mm i tuleja nie powstaje. Służą do sprawdzenia
+z BOM i drukowaną tuleję w miejsce łożyska. Gdy łożysko się nie mieści, sworzeń ma Ø3 mm i tuleja nie powstaje.
+Drukowany sworzeń jest schodkowy: grubsza część wbija się na wcisk w jarzmo, a część pod satelitą
+jest cieńsza o 0.3 mm, żeby satelita się nie zacinał. Służą do sprawdzenia
 pasowań, a nie do pracy pod ciśnieniem (szczegóły: `cad/README.md`, założenie 18).
 
 **Podgląd 3D** (zakładka „Podgląd 3D”) pokazuje całe złożenie z ostatniego eksportu: silnik,
@@ -225,6 +228,15 @@ więc zwykle trzeba zwiększyć κ_r (STANDARD: κ_r ≥ 0.86).
 - Wyniki AUTO dla presetów: MICRO G1/8 (16 m/s), STANDARD G1/4 (22 m/s), HEAVY G1/2 (27 m/s, tylko informacja).
 - Projekty JSON zapisane przed dodaniem zaworu wczytują się z wyłączonym zaworem.
 
+**Łożyska wybrane ręcznie** (lewy panel, „Wał i uszczelnienia” → „Łożyska wału silnika” / „Łożyska wału wyjściowego”):
+- „auto” to dobór z katalogu jak dotąd. Można też wybrać konkretne łożysko kulkowe, np. gdy masz je już w szufladzie.
+- Średnica wału staje się równa otworowi łożyska (np. 607 → wał wyjściowy Ø7 mm). BOM, model 3D, gniazda i drukowane zamienniki dostają wymiary wybranego łożyska.
+- Warunki doboru (D ≤ 0.58·D_ext, n_max ≥ 1.3·n₀, L10h ≥ 2000 h) nie odrzucają wyboru, tylko dają ostrzeżenie w diagnostyce.
+- Błąd krytyczny pojawia się, gdy otwór łożyska jest mniejszy niż d_min wału z wytrzymałości albo gdy narzucona średnica wału nie pasuje do łożyska.
+- Wykonanie Z / ZZ / RS / 2RS o tych samych wymiarach pasuje tak samo (np. 626Z jak 626-ZZ, 607RS jak 607-2RS).
+- 607-2RS (7×19×6) dodano do katalogu poza zwiad.pdf [ZAŁ.]: nośność przyjęta jak dla 626 (te same wymiary zewnętrzne).
+- Projekty JSON zapisane wcześniej wczytują się z doborem automatycznym.
+
 **Wykonalne warianty** (lewy panel, pod kierunkiem obrotów) przeszukują siatkę z, κ_r, α_v, λ_L,
 b_v i średnicy wlotu, czyli kilka tysięcy przeliczeń. Korpus, materiał, zasilanie i wał zostają bez
 zmian. Na liście są tylko warianty bez błędów krytycznych, z przekładnią dobraną na nowo, jeśli jest
@@ -243,7 +255,7 @@ taki istnieje. Kod: `pvm_core::optimize`, bez nowych wzorów, bo każdy kandydat
 | 4 | Eksport BOM / DFM (Markdown, CSV), projekt JSON, STL z GUI, motyw Industrial Dark | ✅ gotowe (36 testów) |
 | 5 | Zazębienie ewolwentowe (schemat + 3D), przekładnia w STL, zakładka „Podgląd 3D” | ✅ gotowe (42 testy) |
 | 6 | Przekładnia wielostopniowa: dobór do zadanego przełożenia, weryfikacja per stopień, 3D | ✅ gotowe (52 testy) |
-| 7 | Mocowanie satelitów (łożysko albo sworzeń) w BOM i CAD; zawór LEWO–STOP–PRAWO z gniazdem szybkozłączki; openscad-nightly | ✅ gotowe (75 testów); pierwszy wydruk w całości z FDM składa się, po lekkim szlifowaniu działa |
+| 7 | Mocowanie satelitów (łożysko albo sworzeń) w BOM i CAD; zawór LEWO–STOP–PRAWO z gniazdem szybkozłączki; ręczny wybór łożysk; openscad-nightly | ✅ gotowe (82 testy); pierwszy wydruk w całości z FDM składa się, po lekkim szlifowaniu działa |
 
 ### Weryfikacja w trakcie prac
 
@@ -257,7 +269,7 @@ Ile razy kod i model sprawdzano podczas powstawania projektu (etapy 1–7, polic
 | Zrzuty ekranu GUI do oceny wyglądu | 35 |
 
 Liczone są uruchomienia, nie tylko udane przebiegi: wliczone są też te, które wykryły błąd do poprawy.
-Stan końcowy: 75 testów przechodzi, clippy bez ostrzeżeń, wszystkie presety budują się w OpenSCAD.
+Stan końcowy: 82 testy przechodzą, clippy bez ostrzeżeń, wszystkie presety budują się w OpenSCAD.
 **Pierwszy wydruk fizyczny:** silnik wydrukowany w całości z FDM składa się w całości.
 Prosto z drukarki rotor się zacina, ale po lekkim szlifowaniu działa. Luzy w programie (osiowy
 0.10–0.12 mm, rowek łopatki +0.08 mm, otwór statora +0.05 mm) zakładają tuleję statora z mSLA
@@ -285,9 +297,9 @@ Wymagają danych od autora projektu (w kodzie przy każdej z nich jest komentarz
 
 ## Licencja
 
-Copyright 2026 Tomasz Gryska
+Copyright 2026 procrastinating-pro, whatever-man
 
-Projekt jest udostępniany na licencji **Apache 2.0**, pełny tekst jest w pliku [`LICENSE`](LICENSE).
+Projekt jest udostępniany na licencji **Apache 2.0**, pełny tekst jest w pliku [`LICENSE`](LICENSE), a informacja o autorach w [`NOTICE`](NOTICE).
 Wolno go używać, zmieniać i rozpowszechniać, także komercyjnie, pod warunkiem zachowania informacji
 o licencji i autorze oraz oznaczenia zmienionych plików. Licencja obejmuje też patenty
 autorów wkładu (sekcja 3), ale nie daje prawa do nazwy projektu (sekcja 6).
