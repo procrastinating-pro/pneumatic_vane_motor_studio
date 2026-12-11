@@ -1,6 +1,13 @@
 # Pneumatic Vane Motor Studio
 
+[![Sponsor](https://img.shields.io/badge/Sponsor-%E2%9D%A4-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/procrastinating-pro)
+
 Desktopowa aplikacja inżynierska w Rust do projektowania **pneumatycznych silników łopatkowych drukowanych w 3D** (FDM + mSLA): od średnicy korpusu albo wymaganego obciążenia do pełnej geometrii, osiągów, przekładni planetarnej, doboru części znormalizowanych i zaleceń DFM.
+
+> ⚠️ **Bezpieczeństwo.** Silnik pracuje pod ciśnieniem do 8 bar i z prędkością nawet ponad 10 000 obr/min.
+> Wydruki 3D mogą pęknąć bez ostrzeżenia. Testuj za osłoną, w okularach ochronnych, zaczynając od niskiego
+> ciśnienia. Wyniki programu są szacunkowe (źródło wygenerowane przez AI, zob. „Źródła”) i nie zastępują
+> obliczeń ani badań. Używasz na własną odpowiedzialność (zob. sekcje 7–8 [licencji](LICENSE)).
 
 > **Status projektu:** Etap 7 zakończony — obliczenia (82 testy w workspace), GUI w stylu
 > „Industrial Dark Mode”, eksport projektu (JSON), raportów (Markdown/CSV) i modelu 3D (STL)
@@ -292,6 +299,14 @@ Wymagają danych od autora projektu (w kodzie przy każdej z nich jest komentarz
 
 - **Bambu Lab H2D** (FDM): korpus, pokrywy, rotor (Ø40+), łopatki, koła zębate — PA12-CF (alternatywy: PET-CF, PC, PA6-CF), uszczelki TPU.
 - **Elegoo Saturn 4 Ultra 16K** (mSLA): tuleja statora (gładź cylindra), elementy MICRO — żywica High-Temp / Engineering Rigid, Tough 2.0.
+
+---
+
+## Wsparcie
+
+Projekt jest darmowy i otwarty. Jeśli Ci się przydał, możesz wesprzeć dalszą pracę, filament
+i sprzęt do testów przez **[GitHub Sponsors](https://github.com/sponsors/procrastinating-pro)**.
+Dziękuję! ❤️
 
 ---
 
