@@ -6,7 +6,7 @@ Desktopowa aplikacja inżynierska w Rust do projektowania **pneumatycznych silni
 
 > ⚠️ **Bezpieczeństwo.** Silnik pracuje pod ciśnieniem do 8 bar i z prędkością nawet ponad 10 000 obr/min.
 > Wydruki 3D mogą pęknąć bez ostrzeżenia. Testuj za osłoną, w okularach ochronnych, zaczynając od niskiego
-> ciśnienia. Wyniki programu są szacunkowe (źródło wygenerowane przez AI, zob. „Data/Dane.md”) i nie zastępują
+> ciśnienia. Wyniki programu są szacunkowe (źródło wygenerowane przez AI, zob. „data/Dane.md”) i nie zastępują
 > obliczeń ani badań. Używasz na własną odpowiedzialność (zob. sekcje 7–8 [licencji](LICENSE)).
 
 > **Status projektu:** Etap 7 zakończony — obliczenia (82 testy w workspace), GUI w stylu

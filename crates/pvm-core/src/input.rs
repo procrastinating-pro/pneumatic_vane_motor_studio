@@ -67,6 +67,14 @@ pub struct ShaftInput {
     pub out_radial_force: f64,
     /// Ramię tej siły [m].
     pub out_arm: f64,
+    /// Łożyska wału silnika wybrane ręcznie (oznaczenie z katalogu); `None` = dobór automatyczny.
+    /// Średnica wału silnika = otwór łożyska.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub motor_bearing: Option<String>,
+    /// Łożyska wału wyjściowego wybrane ręcznie; `None` = dobór automatyczny.
+    /// Średnica wału wyjściowego = otwór łożyska.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output_bearing: Option<String>,
 }
 
 /// Przewód zasilający.
@@ -282,6 +290,8 @@ impl DesignInput {
                 l_d: None,
                 out_radial_force: 0.0,
                 out_arm: 0.0,
+                motor_bearing: None,
+                output_bearing: None,
             },
             supply: SupplyInput {
                 p_komp,
@@ -340,6 +350,8 @@ fn micro() -> DesignInput {
             l_d: None,
             out_radial_force: 0.0,
             out_arm: 0.0,
+            motor_bearing: None,
+            output_bearing: None,
         },
         supply: SupplyInput {
             p_komp: bar(6.0),
@@ -394,6 +406,8 @@ fn standard() -> DesignInput {
             l_d: None,
             out_radial_force: 0.0,
             out_arm: 0.0,
+            motor_bearing: None,
+            output_bearing: None,
         },
         supply: SupplyInput {
             p_komp: bar(6.0),
@@ -457,6 +471,8 @@ fn heavy() -> DesignInput {
             l_d: None,
             out_radial_force: 0.0,
             out_arm: 0.0,
+            motor_bearing: None,
+            output_bearing: None,
         },
         supply: SupplyInput {
             p_komp: bar(6.5),

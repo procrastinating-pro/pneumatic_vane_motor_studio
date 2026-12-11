@@ -128,7 +128,10 @@ Części eksportowane są w orientacji do druku (oś Z ‖ oś silnika, łopatka
       np. 684-ZZ w MICRO), powstaje tuleja ślizgowa. Tylko do obracania ręką i krótkich prób na niskim
       ciśnieniu: przy obrotach roboczych (kilka tysięcy obr/min) szybko się zużyją.
     - **Łożyska HK satelitów**: drukowana tuleja (wałeczki nie mieszczą się w ściance ≈ 2 mm).
-    - **Sworznie satelitów**: leżąco, ze ścięciem 10 % średnicy od spodu.
+    - **Sworznie satelitów**: schodkowe. Część wbijana w jarzmo (długość grubości jarzma) ma pełną
+      średnicę sworznia i trzyma się na wcisk. Część, na której obraca się satelita (albo drukowana
+      tuleja), jest cieńsza o `pp_relief` = 0.3 mm, bo z luzem samego otworu (+0.15 mm) drukowany
+      sworzeń się zacina. Drukowane leżąco, ze ścięciem 10 % cieńszej średnicy od spodu.
     Zalecenia druku: H2D, PA12-CF albo PETG do prób, dysza 0.4 mm (łożyska lepiej 0.2 mm), bez podpór.
 19. **Zawór LEWO–STOP–PRAWO w tylnej pokrywie** (tylko silnik dwukierunkowy, panel „Zawór
     LEWO–STOP–PRAWO i szybkozłączka”). Dobór liczy pvm-core (`parts::valve`), model tylko go buduje.

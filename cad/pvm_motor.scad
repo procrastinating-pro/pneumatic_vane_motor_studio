@@ -707,17 +707,26 @@ module planets_plate(s) {
     for (k = [0 : gn_p[s] - 1]) translate([k * (planet_tip_d(s) + plate_gap), 0, 0]) planet_gear(s);
 }
 
-// Sworznie satelitów (stal → wydruk): leżąco, ze ścięciem 10 % średnicy od spodu (bez podpór).
+// Sworznie satelitów (stal → wydruk): leżąco, ze ścięciem 10 % cieńszej średnicy od spodu (bez podpór).
+// Schodkowe: część wbijana w jarzmo (długość t_car) ma pełną średnicę sworznia, a część pod
+// satelitą jest cieńsza o pp_relief — drukowany sworzeń nie ma gładkości stali, więc z luzem
+// samego otworu (+0.15) satelita się zacina. Stalowy sworzeń w BOM i złożeniu bez zmian.
+pp_relief = 0.3;   // [mm] zmniejszenie średnicy części pod satelitą (luz w otworze +0.15 → +0.45)
 function planet_pin_len(s) = t_car(s) + gb_ax + gb_w[s];
-module pin_lying(d, len) {
-    cut = 0.1 * d;
-    translate([0, 0, d / 2 - cut]) difference() {
-        rotate([0, 90, 0]) cylinder(d = d, h = len);
-        translate([-1, -d, -d - d / 2 + cut]) cube([len + 2, 2 * d, d]);
+module pin_lying(d, len, press_len = 0, d_run = 0) {
+    dr = d_run > 0 ? d_run : d;
+    cut = 0.1 * dr;                              // płaskie dno na poziomie cieńszej części
+    translate([0, 0, dr / 2 - cut]) difference() {
+        rotate([0, 90, 0]) union() {
+            cylinder(d = d, h = press_len > 0 ? press_len : len);
+            cylinder(d = dr, h = len);
+        }
+        translate([-1, -d, -d - dr / 2 + cut]) cube([len + 2, 2 * d, d]);
     }
 }
 module planet_pins_plate(s) {
-    for (k = [0 : gn_p[s] - 1]) translate([0, k * (planet_pin_d[s] + plate_gap), 0]) pin_lying(planet_pin_d[s], planet_pin_len(s));
+    for (k = [0 : gn_p[s] - 1]) translate([0, k * (planet_pin_d[s] + plate_gap), 0])
+        pin_lying(planet_pin_d[s], planet_pin_len(s), t_car(s), planet_pin_d[s] - pp_relief);
 }
 // Tuleja zamiast łożyska HK satelity — wałeczki nie zmieszczą się w ściance (D − d)/2 ≈ 2 mm.
 module planet_bushings_plate(s) {

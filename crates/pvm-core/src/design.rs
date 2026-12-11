@@ -11,7 +11,8 @@ use crate::empirical::SizeClass;
 use crate::error::{PvmError, require_non_negative, require_positive};
 use crate::gearbox::{self, GearTrain};
 use crate::input::{DesignInput, HOSE_SERIES, Hose};
-use crate::parts::bearing::{self, BearingSelection};
+use crate::parts::bearing::{self, BearingRole, BearingSelection};
+use crate::parts::catalog::bearing_by_designation;
 use crate::parts::sealing::{self, CoverOring, ShaftSeal};
 use crate::parts::valve::{self, ValveDesign};
 use crate::parts::shaft::{self, ShaftConnection, ShaftSelection};
@@ -476,9 +477,28 @@ pub fn design(input: &DesignInput) -> Result<DesignReport, PvmError> {
     let n0 = supply.flow.n0_rpm;
     let n_opt = supply.flow.n_opt_rpm;
 
-    // 4. Wał silnika (wzory 25–27) i kolizja rowków (wzór 10)
+    // 4. Wał silnika (wzory 25–27) i kolizja rowków (wzór 10).
+    // Łożysko wybrane ręcznie narzuca średnicę wału (= otwór łożyska).
+    let motor_manual = input.shaft.motor_bearing.as_deref().and_then(bearing_by_designation);
+    let mut shaft_input = input.shaft.clone();
+    if let Some(b) = motor_manual {
+        match shaft_input.d_override {
+            Some(d) if (d - b.d).abs() > 1e-9 => diags.push(Diagnostic::new(
+                DiagCode::ShaftBearingMismatch,
+                Severity::CriticalError,
+                format!(
+                    "Narzucona średnica wału Ø{:.0} mm ≠ otwór łożyska {} (Ø{:.0} mm) — ustaw średnicę wału na „auto”",
+                    to_mm(d),
+                    b.designation,
+                    to_mm(b.d)
+                ),
+                "wybór ręczny łożyska",
+            )),
+            _ => shaft_input.d_override = Some(b.d),
+        }
+    }
     let shaft = shaft::select_motor_shaft(
-        &input.shaft,
+        &shaft_input,
         geom.d_ext,
         m_stall.unwrap_or(0.0),
         supply.p_rob,
@@ -531,19 +551,62 @@ pub fn design(input: &DesignInput) -> Result<DesignReport, PvmError> {
         }
         true => None,
     };
+    let output_manual = input.shaft.output_bearing.as_deref().and_then(bearing_by_designation);
     let output_shaft = gearbox.as_ref().map(|g| {
         shaft::select_output_shaft(
             &input.shaft,
             shaft.d,
+            output_manual.map(|b| b.d),
             g.m_out_stall.unwrap_or(0.0),
             &mut diags,
         )
     });
+    // Wał narzucony łożyskiem musi wytrzymać (wzór 26).
+    let thin_checks = [
+        (input.shaft.motor_bearing.is_some(), Some(&shaft), "Wał silnika"),
+        (input.shaft.output_bearing.is_some(), output_shaft.as_ref(), "Wał wyjściowy"),
+    ];
+    for (manual, sh, label) in thin_checks {
+        if let Some(sh) = sh.filter(|s| manual && s.d < s.d_min - 1e-9) {
+            diags.push(
+                Diagnostic::new(
+                    DiagCode::ShaftThinnerThanRequired,
+                    Severity::CriticalError,
+                    format!(
+                        "{label} Ø{:.0} mm (otwór wybranego łożyska) < d_min = {:.2} mm z wytrzymałości — wybierz łożysko o większym otworze",
+                        to_mm(sh.d),
+                        to_mm(sh.d_min)
+                    ),
+                    "zwiad.pdf wzór 26",
+                )
+                .with_values(sh.d, sh.d_min),
+            );
+        }
+    }
 
     // 6. Łożyska (wzór 28)
-    let bearings_motor =
-        bearing::select_motor_bearings(shaft.d, geom.d_ext, n0, n_opt, shaft.f_r, &mut diags);
+    let bearings_motor = match input.shaft.motor_bearing.as_deref() {
+        Some(name) => bearing::manual_bearings(
+            name,
+            BearingRole::Motor,
+            geom.d_ext,
+            Some(n0),
+            n_opt,
+            Some(shaft.f_r / 2.0),
+            &mut diags,
+        ),
+        None => bearing::select_motor_bearings(shaft.d, geom.d_ext, n0, n_opt, shaft.f_r, &mut diags),
+    };
     let bearings_output = match (&gearbox, &output_shaft) {
+        (Some(g), Some(_)) if input.shaft.output_bearing.is_some() => bearing::manual_bearings(
+            input.shaft.output_bearing.as_deref().unwrap_or_default(),
+            BearingRole::Output,
+            geom.d_ext,
+            None,
+            g.n_out_rpm,
+            (input.shaft.out_radial_force > 0.0).then_some(input.shaft.out_radial_force / 2.0),
+            &mut diags,
+        ),
         (Some(g), Some(os)) => bearing::select_output_bearings(
             os.d,
             geom.d_ext,

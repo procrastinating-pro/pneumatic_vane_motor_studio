@@ -1,0 +1,45 @@
+# Rust — artefakty kompilacji (Cargo.lock zostaje: to aplikacja, nie biblioteka)
+/target
+**/*.rs.bk
+*.pdb
+
+# Model 3D generowany przez cad/build.sh i GUI (params.scad, STL, PNG, raport)
+/cad/build/
+
+# Projekty zapisywane automatycznie przez GUI przy budowie modelu 3D
+/cad/projects/
+
+# Raporty i pliki eksportowane z GUI (Markdown, CSV, STL)
+/eksport/
+
+# Zrzuty ekranu z trybu PVM_SCREENSHOT
+*.ppm
+
+# Źródłowe PDF-y (treść jest w data/Dane.md) i dawny katalog z dokumentami roboczymi
+/data/*.pdf
+/docs/
+
+# Sekrety i klucze — nigdy do publicznego repozytorium
+.env
+.env.*
+*.pem
+*.key
+
+# Profilowanie i pokrycie testów
+*.profraw
+*.profdata
+perf.data*
+flamegraph.svg
+
+# Edytory / system
+.idea/
+.vscode/
+*.swp
+*.swo
+.zed/
+*~
+.DS_Store
+Thumbs.db
+
+# Lokalne ustawienia Claude Code
+.claude/settings.local.json

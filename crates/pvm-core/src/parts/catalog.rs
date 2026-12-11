@@ -84,7 +84,7 @@ const fn needle(
 use BearingShield::{Rs2, Zz};
 
 /// Katalog łożysk — zwiad.pdf rozdz. 3 (tabela łożysk).
-pub const BEARINGS: [BearingSpec; 18] = [
+pub const BEARINGS: [BearingSpec; 19] = [
     ball("MR63-ZZ", Zz, 3.0, 6.0, 2.5, 0.21, 0.07, 45_000.0),
     ball("683-ZZ", Zz, 3.0, 7.0, 3.0, 0.31, 0.11, 40_000.0),
     ball("623-ZZ", Zz, 3.0, 10.0, 4.0, 0.63, 0.22, 36_000.0),
@@ -93,6 +93,9 @@ pub const BEARINGS: [BearingSpec; 18] = [
     ball("685-ZZ", Zz, 5.0, 11.0, 5.0, 0.72, 0.28, 30_000.0),
     ball("625-ZZ", Zz, 5.0, 16.0, 5.0, 1.73, 0.67, 28_000.0),
     ball("626-ZZ", Zz, 6.0, 19.0, 6.0, 2.34, 0.95, 24_000.0),
+    // [ZAŁ.] spoza zwiad.pdf — tylko do wyboru ręcznego (popularne 7 × 19 × 6); C, C₀ i n_max
+    // jak 626 (ta sama średnica zewnętrzna i kulki), n_max obniżone jak dla uszczelnień stykowych.
+    ball("607-2RS", Rs2, 7.0, 19.0, 6.0, 2.34, 0.95, 22_000.0),
     ball("608-2RS", Rs2, 8.0, 22.0, 7.0, 3.32, 1.37, 22_000.0),
     ball("6800-ZZ", Zz, 10.0, 19.0, 5.0, 1.72, 0.84, 22_000.0),
     ball("6900-ZZ", Zz, 10.0, 22.0, 6.0, 2.70, 1.27, 20_000.0),
@@ -104,6 +107,11 @@ pub const BEARINGS: [BearingSpec; 18] = [
     needle("HK0810", 8.0, 12.0, 10.0, 3.69, 4.00, 19_000.0),
     needle("HK1010", 10.0, 14.0, 10.0, 4.29, 5.30, 17_000.0),
 ];
+
+/// Pozycja katalogu po oznaczeniu (wybór ręczny łożyska).
+pub fn bearing_by_designation(designation: &str) -> Option<&'static BearingSpec> {
+    BEARINGS.iter().find(|b| b.designation == designation)
+}
 
 // ---------------------------------------------------------------- wpusty
 

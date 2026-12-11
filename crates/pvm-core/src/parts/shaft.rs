@@ -180,9 +180,11 @@ pub fn select_motor_shaft(
 }
 
 /// Wał wyjściowy przekładni (spec. D19): szereg ≥ max(d_min,out, d_silnik + 2 mm).
+/// `d_fixed` — średnica narzucona otworem łożyska wybranego ręcznie (pomija dobór z szeregu).
 pub fn select_output_shaft(
     input: &ShaftInput,
     d_motor: f64,
+    d_fixed: Option<f64>,
     m_out_stall: f64,
     diags: &mut Diagnostics,
 ) -> ShaftSelection {
@@ -192,7 +194,10 @@ pub fn select_output_shaft(
     let m_skr = m_out_stall.max(0.0);
     let m_red = reduced_moment(m_gn, m_skr);
     let d_min = min_diameter(m_red, sigma_dop);
-    let d = pick_series(d_min.max(d_motor + 2e-3), "Wał wyjściowy", diags);
+    let d = match d_fixed {
+        Some(d) => d,
+        None => pick_series(d_min.max(d_motor + 2e-3), "Wał wyjściowy", diags),
+    };
     let connection = if d >= KEY_FROM_D - 1e-9 {
         key_for_shaft(d).map_or(ShaftConnection::Pin, ShaftConnection::Key)
     } else {

@@ -7,7 +7,7 @@ use pvm_core::empirical::{EmpiricalCoeffs, Lubrication, SizeClass};
 use pvm_core::input::{HOSE_SERIES, PortSize, Tank, zeta};
 use pvm_core::parts::valve::{V_PORT_DESIGN, V_PORT_MAX};
 use pvm_core::materials::{HousingMaterial, ShaftSteel};
-use pvm_core::parts::catalog::COVER_CS_SERIES;
+use pvm_core::parts::catalog::{BEARINGS, BearingKind, COVER_CS_SERIES};
 use pvm_core::parts::shaft::SHAFT_SERIES;
 use pvm_core::recommended as rec;
 use pvm_core::{DesignInput, DesignReport};
@@ -63,6 +63,26 @@ fn pdim(ui: &mut Ui, cx: &mut Ctx, id: &str, dim: &mut Dim, spec: DimSpec<'_>, s
 }
 
 /// Karta parametru: nazwa + symbol, kontrolka, opis.
+/// Wybór łożysk kulkowych z katalogu: „auto” albo konkretne oznaczenie (d × D × B).
+fn bearing_combo(ui: &mut Ui, id: &str, value: &mut Option<String>) -> bool {
+    let before = value.clone();
+    let label = |name: &str| {
+        BEARINGS.iter().find(|b| b.designation == name).map_or(name.to_string(), |b| {
+            format!("{}  {:.0}×{:.0}×{:.0}", b.designation, b.d * 1e3, b.outer_d * 1e3, b.width * 1e3)
+        })
+    };
+    let text = value.as_deref().map_or("auto".to_string(), label);
+    ComboBox::from_id_salt(id).selected_text(text).width(200.0).show_ui(ui, |ui| {
+        ui.selectable_value(value, None, "auto");
+        let mut balls: Vec<_> = BEARINGS.iter().filter(|b| b.kind == BearingKind::Ball).collect();
+        balls.sort_by(|a, b| a.d.total_cmp(&b.d).then(a.outer_d.total_cmp(&b.outer_d)));
+        for b in balls {
+            ui.selectable_value(value, Some(b.designation.to_string()), label(b.designation));
+        }
+    });
+    before != *value
+}
+
 fn param(ui: &mut Ui, title: &str, symbol: &str, help: &str, add: impl FnOnce(&mut Ui) -> bool) -> bool {
     ui.add_space(3.0);
     ui.horizontal(|ui| {
@@ -578,6 +598,7 @@ pub fn show(
         CollapsingHeader::new(RichText::new("Wał i uszczelnienia").strong())
             .default_open(false)
             .show(ui, |ui| {
+                let has_gearbox = input.gearbox.is_some();
                 let sh = &mut input.shaft;
                 changed |= param(ui, "Stal wału", "", "Mocniejsza stal pozwala na cieńszy wał.", |ui| {
                     let before = sh.steel;
@@ -606,6 +627,16 @@ pub fn show(
                         });
                         before != sh.d_override
                     });
+                changed |= param(ui, "Łożyska wału silnika", "2 szt.",
+                    "„auto” = dobór z katalogu (wzór 28). Wybrane ręcznie narzuca średnicę wału = otwór łożyska; \
+                     niespełnione warunki doboru program zgłasza w diagnostyce. Wykonanie Z / ZZ / RS / 2RS o tych \
+                     samych wymiarach pasuje tak samo.",
+                    |ui| bearing_combo(ui, "bearing_motor", &mut sh.motor_bearing));
+                if has_gearbox {
+                    changed |= param(ui, "Łożyska wału wyjściowego", "2 szt.",
+                        "Jak wyżej; średnica wału wyjściowego = otwór łożyska.",
+                        |ui| bearing_combo(ui, "bearing_output", &mut sh.output_bearing));
+                }
                 changed |= param(ui, "Siła boczna na wyjściu", "F_r, ramię",
                     "Np. naciąg paska albo koło zębate na wale wyjściowym (siła i jej odległość od łożyska).",
                     |ui| {

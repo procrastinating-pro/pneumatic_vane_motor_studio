@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::catalog::{BEARINGS, BearingKind, BearingShield, BearingSpec};
+use super::catalog::{BEARINGS, BearingKind, BearingShield, BearingSpec, bearing_by_designation};
 use crate::diagnostics::{DiagCode, Diagnostic, Diagnostics, Severity};
 use crate::units::to_mm;
 
@@ -180,6 +180,77 @@ pub fn select_output_bearings(
         "zwiad.pdf reguły doboru łożysk",
     ));
     None
+}
+
+/// Gdzie pracuje łożysko wybrane ręcznie.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BearingRole {
+    Motor,
+    Output,
+}
+
+impl BearingRole {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Motor => "wału silnika",
+            Self::Output => "wału wyjściowego",
+        }
+    }
+}
+
+/// Łożyska wybrane ręcznie: te same warunki co dobór automatyczny, ale ich niespełnienie
+/// to ostrzeżenie, nie odrzucenie — decyduje użytkownik. Średnica wału = otwór łożyska.
+/// `n_check_rpm` — obroty do warunku n_max ≥ 1.3·n (wał silnika: n₀; wyjście: brak warunku).
+pub fn manual_bearings(
+    designation: &str,
+    role: BearingRole,
+    d_ext: f64,
+    n_check_rpm: Option<f64>,
+    n_life_rpm: f64,
+    load: Option<f64>,
+    diags: &mut Diagnostics,
+) -> Option<BearingSelection> {
+    let Some(b) = bearing_by_designation(designation).filter(|b| b.kind == BearingKind::Ball) else {
+        diags.push(Diagnostic::new(
+            DiagCode::BearingNotFound,
+            Severity::CriticalError,
+            format!("Łożysko {} „{designation}” nie ma w katalogu łożysk kulkowych", role.label()),
+            "katalog łożysk",
+        ));
+        return None;
+    };
+    let life = load.map(|p| l10h(b.c_dyn, p, n_life_rpm, b.kind));
+    let mut issues = Vec::new();
+    if b.outer_d > OUTER_D_RATIO * d_ext + 1e-9 {
+        issues.push(format!("D = {:.0} mm > 0.58·D_ext = {:.2} mm", to_mm(b.outer_d), to_mm(OUTER_D_RATIO * d_ext)));
+    }
+    if let Some(n) = n_check_rpm.filter(|&n| b.n_max_rpm < SPEED_MARGIN * n) {
+        issues.push(format!("n_max {:.0} < 1.3·n₀ = {:.0} obr/min", b.n_max_rpm, SPEED_MARGIN * n));
+    }
+    if let Some(l) = life.filter(|&l| l < L10H_MIN) {
+        issues.push(format!("L10h = {l:.0} h < 2000 h"));
+    }
+    if issues.is_empty() {
+        let shield_note = match (role, b.shield) {
+            (BearingRole::Motor, BearingShield::Rs2) => " (uszczelnienie stykowe na wale silnika — większe tarcie przy wysokich obrotach)",
+            (BearingRole::Output, BearingShield::Zz) => " (blaszki bezstykowe na wyjściu — dodaj osłonę przed zanieczyszczeniami)",
+            _ => "",
+        };
+        diags.push(Diagnostic::new(
+            DiagCode::BearingManual,
+            Severity::Info,
+            format!("Łożyska {} wybrane ręcznie: {} spełnia warunki doboru{shield_note}", role.label(), b.designation),
+            "zwiad.pdf wzór 28 i reguły doboru łożysk",
+        ));
+    } else {
+        diags.push(Diagnostic::new(
+            DiagCode::BearingManualOutOfSpec,
+            Severity::Warning,
+            format!("Łożyska {} wybrane ręcznie: {} — {}", role.label(), b.designation, issues.join(", ")),
+            "zwiad.pdf wzór 28 i reguły doboru łożysk",
+        ));
+    }
+    Some(BearingSelection::from_spec(b, 2, load, life))
 }
 
 /// Minimalna ścianka satelity nad łożyskiem igiełkowym [m] (spec. D24).
