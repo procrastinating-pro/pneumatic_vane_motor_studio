@@ -243,7 +243,7 @@ taki istnieje. Kod: `pvm_core::optimize`, bez nowych wzorów, bo każdy kandydat
 | 4 | Eksport BOM / DFM (Markdown, CSV), projekt JSON, STL z GUI, motyw Industrial Dark | ✅ gotowe (36 testów) |
 | 5 | Zazębienie ewolwentowe (schemat + 3D), przekładnia w STL, zakładka „Podgląd 3D” | ✅ gotowe (42 testy) |
 | 6 | Przekładnia wielostopniowa: dobór do zadanego przełożenia, weryfikacja per stopień, 3D | ✅ gotowe (52 testy) |
-| 7 | Mocowanie satelitów (łożysko albo sworzeń) w BOM i CAD; zawór LEWO–STOP–PRAWO z gniazdem szybkozłączki; openscad-nightly | ✅ gotowe (75 testów), wydruk fizyczny niesprawdzony |
+| 7 | Mocowanie satelitów (łożysko albo sworzeń) w BOM i CAD; zawór LEWO–STOP–PRAWO z gniazdem szybkozłączki; openscad-nightly | ✅ gotowe (75 testów); pierwszy wydruk w całości z FDM składa się, ale rotor się zacina |
 
 ### Weryfikacja w trakcie prac
 
@@ -258,7 +258,10 @@ Ile razy kod i model sprawdzano podczas powstawania projektu (etapy 1–7, polic
 
 Liczone są uruchomienia, nie tylko udane przebiegi: wliczone są też te, które wykryły błąd do poprawy.
 Stan końcowy: 75 testów przechodzi, clippy bez ostrzeżeń, wszystkie presety budują się w OpenSCAD.
-Fizycznego wydruku i próby pod ciśnieniem jeszcze nie było.
+**Pierwszy wydruk fizyczny:** silnik wydrukowany w całości z FDM składa się w całości, ale rotor
+się zacina. Luzy w programie (osiowy 0.10–0.12 mm, rowek łopatki +0.08 mm, otwór statora +0.05 mm)
+zakładają tuleję statora z mSLA i splanowane czoła, czego sam FDM nie zapewnia. Wydruku z tuleją
+statora z mSLA i próby pod ciśnieniem jeszcze nie było.
 
 ### Otwarte kwestie (wartości tymczasowe w kodzie)
 
