@@ -4,7 +4,8 @@
 
 use egui::{CollapsingHeader, ComboBox, RichText, ScrollArea, Ui, vec2};
 use pvm_core::empirical::{EmpiricalCoeffs, Lubrication, SizeClass};
-use pvm_core::input::{HOSE_SERIES, Tank, zeta};
+use pvm_core::input::{HOSE_SERIES, PortSize, Tank, zeta};
+use pvm_core::parts::valve::{V_PORT_DESIGN, V_PORT_MAX};
 use pvm_core::materials::{HousingMaterial, ShaftSteel};
 use pvm_core::parts::catalog::COVER_CS_SERIES;
 use pvm_core::parts::shaft::SHAFT_SERIES;
@@ -136,6 +137,70 @@ pub fn show(
                 changed = true;
             }
         });
+
+        // ------------------------------------------------------------ zawór [ZAŁ.]
+        CollapsingHeader::new(RichText::new("Zawór LEWO–STOP–PRAWO i szybkozłączka").strong())
+            .default_open(input.valve.enabled)
+            .show(ui, |ui| {
+                let vi = &mut input.valve;
+                changed |= param(ui, "Zawór w tylnej pokrywie", "",
+                    "Obrotowy suwak zasilany jednym wężem: PRAWO = zasilanie portu A, STOP = odcięte i obie komory na wydech (wał kręci się swobodnie), LEWO = port B. Wymaga silnika „w obie strony”.",
+                    |ui| {
+                        let r = ui.checkbox(&mut vi.enabled, "zintegrowany zawór rewersyjny");
+                        r.changed()
+                    });
+                if input.valve.enabled && !input.motor.reversible {
+                    input.motor.reversible = true;
+                    input.motor.alpha_v_deg = 0.0;
+                    changed = true;
+                }
+                let vi = &mut input.valve;
+                ui.add_enabled_ui(vi.enabled, |ui| {
+                    changed |= param(ui, "Gniazdo szybkozłączki", "port_size",
+                        "AUTO = najmniejszy gwint walcowy, przy którym powietrze w przelocie szybkozłączki płynie ≤ 25 m/s przy poborze w punkcie mocy maksymalnej.",
+                        |ui| {
+                            let before = vi.port;
+                            ComboBox::from_id_salt("port_size").selected_text(vi.port.label()).show_ui(ui, |ui| {
+                                for p in [PortSize::Auto, PortSize::M5, PortSize::G1_8, PortSize::G1_4, PortSize::G3_8, PortSize::G1_2] {
+                                    ui.selectable_value(&mut vi.port, p, p.label());
+                                }
+                            });
+                            before != vi.port
+                        });
+                    changed |= param(ui, "Luz gwintu drukowanego", "thread_clearance",
+                        "Luz promieniowy gwintu pod metalową szybkozłączkę. Za mały — złączka się zakleszcza, za duży — gwint nie trzyma. Działa po „Przebuduj model”.",
+                        |ui| {
+                            let mut v = vi.thread_clearance * 1e3;
+                            let r = ui.add(egui::Slider::new(&mut v, 0.0..=0.6).step_by(0.01).suffix(" mm").fixed_decimals(2));
+                            if r.changed() {
+                                vi.thread_clearance = v * 1e-3;
+                            }
+                            r.changed()
+                        });
+                    if let Some(v) = last.and_then(|r| r.valve.as_ref()) {
+                        let col = if v.v_port > V_PORT_MAX {
+                            theme::ERR
+                        } else if v.v_port > V_PORT_DESIGN {
+                            theme::WARN
+                        } else {
+                            theme::OK
+                        };
+                        ui.label(
+                            RichText::new(format!(
+                                "{}{} · przelot Ø{:.1} mm · {:.1} m/s · suwak Ø{:.1} mm",
+                                v.port.size.label(),
+                                if v.auto { " (auto)" } else { "" },
+                                v.port.bore * 1e3,
+                                v.v_port,
+                                v.spool_d * 1e3
+                            ))
+                            .monospace()
+                            .color(col),
+                        );
+                    }
+                });
+            });
+        ui.add_space(2.0);
 
         // ------------------------------------------------------------ warianty
         CollapsingHeader::new(RichText::new("Wykonalne warianty (optymalizacja)").strong())

@@ -13,6 +13,7 @@ use crate::gearbox::{self, GearTrain};
 use crate::input::{DesignInput, HOSE_SERIES, Hose};
 use crate::parts::bearing::{self, BearingSelection};
 use crate::parts::sealing::{self, CoverOring, ShaftSeal};
+use crate::parts::valve::{self, ValveDesign};
 use crate::parts::shaft::{self, ShaftConnection, ShaftSelection};
 use crate::physics::flow::{FlowRegime, SpeedLimit};
 use crate::physics::geometry::{self, Geometry};
@@ -67,6 +68,8 @@ pub struct DesignReport {
     pub bearings_planet: Vec<Option<BearingSelection>>,
     pub cover_orings: CoverOring,
     pub shaft_seal: Option<ShaftSeal>,
+    /// [ZAŁ.] Zawór rewersyjny z gniazdem szybkozłączki (`None` = wyłączony albo silnik jednokierunkowy).
+    pub valve: Option<ValveDesign>,
     pub compressor: Option<CompressorCheck>,
     pub dfm: DfmSheet,
     pub diagnostics: Vec<Diagnostic>,
@@ -599,6 +602,40 @@ pub fn design(input: &DesignInput) -> Result<DesignReport, PvmError> {
         }
     });
 
+    // 8b. [ZAŁ.] Zawór rewersyjny i gniazdo szybkozłączki
+    let valve = if !input.valve.enabled {
+        None
+    } else if !input.motor.reversible {
+        diags.push(Diagnostic::new(
+            DiagCode::ValveNeedsReversible,
+            Severity::Warning,
+            "Zawór LEWO–STOP–PRAWO wymaga silnika dwukierunkowego (porty A/B) — zawór pominięty",
+            "[ZAŁ.] zawór",
+        ));
+        None
+    } else {
+        let c = &input.motor.coeffs;
+        let v = valve::design_valve(
+            &input.valve,
+            geom.v_g,
+            supply.flow.n_opt_rpm,
+            c.eps_fill,
+            c.k_leak,
+            supply.pi_rob,
+            geom.d_ext,
+            &mut diags,
+        );
+        if v.is_none() {
+            diags.push(Diagnostic::new(
+                DiagCode::ValveNotFound,
+                Severity::Warning,
+                "Zawór: brak O-ringów w katalogu dla tego rozmiaru — zawór pominięty",
+                "[ZAŁ.] zawór",
+            ));
+        }
+        v
+    };
+
     // 9. DFM
     let dfm = dfm::build(&DfmInputs {
         size_class: class,
@@ -624,6 +661,7 @@ pub fn design(input: &DesignInput) -> Result<DesignReport, PvmError> {
         bearings_planet,
         cover_orings,
         shaft_seal,
+        valve,
         compressor,
         dfm,
         diagnostics: diags.into_vec(),

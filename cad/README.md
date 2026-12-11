@@ -10,12 +10,17 @@ sposób połączenia części.
 cad/build.sh standard        # albo: micro | heavy
 ```
 
+Skrypt używa `openscad-nightly` (backend Manifold, cały wariant w kilka sekund), a gdy go nie ma, zwykłego
+`openscad` 2021 (CGAL). Z zaworem CGAL renderuje gwint pokrywy kilka minut. Inny program wskazuje
+zmienna `OPENSCAD=…`.
+
 Skrypt:
 1. uruchamia `pvm-cad`, który liczy projekt i zapisuje `cad/build/<wariant>/params.scad`;
 2. tworzy `cad/build/<wariant>/motor.scad` (params + model);
 3. eksportuje `stl/stator.stl, rotor.stl, vane.stl, cover_front.stl, cover_rear.stl, shaft.stl`,
    a przy wariancie z przekładnią także `sun_gear`, dla każdego stopnia k `ring_gear_k, carrier_k, planets_k`
-   (komplet N_p satelitów na jednym stole) oraz `gear_cover, output_shaft`;
+   (komplet N_p satelitów na jednym stole) oraz `gear_cover, output_shaft`, a z zaworem
+   (założenie 19) `valve_spool` (suwak z pokrętłem; `cover_rear` jest wtedy korpusem zaworu);
 4. eksportuje do `stl/zamienniki/` drukowane zamienniki części kupnych do próbnego montażu
    (założenie 18): `snap_pins` (kołki zatrzaskowe zamiast śrub), `print_bearings_motor` i
    `print_bearings_output` (po 2 łożyska wałeczkowe print-in-place), `planet_pins_k` (sworznie
@@ -28,14 +33,14 @@ Skrypt:
 Pojedyncza część lub podgląd:
 
 ```bash
-openscad cad/build/standard/motor.scad                         # GUI: F5 podgląd, F6 render
-openscad -D 'part="rotor"' -o rotor.stl cad/build/standard/motor.scad
-openscad -D 'part="section_mid"' --camera=0,0,120,0,0,0 --projection=o -o przekroj.png cad/build/standard/motor.scad
+openscad-nightly cad/build/standard/motor.scad                 # GUI: F5 podgląd, F6 render
+openscad-nightly -D 'part="rotor"' -o rotor.stl cad/build/standard/motor.scad
+openscad-nightly -D 'part="section_mid"' --camera=0,0,120,0,0,0 --projection=o -o przekroj.png cad/build/standard/motor.scad
 ```
 
 `part` = `assembly` | `assembly_cut` | `section_mid` | `section_gear` | `stator` | `rotor` | `vane` | `cover_front` |
 `cover_rear` | `shaft` | `sun_gear` | `planet_gear_k` | `planets_k` | `ring_gear_k` | `carrier_k` | `gear_cover` |
-`output_shaft` | `snap_pins` | `print_bearings_motor` | `print_bearings_output` | `planet_pins_k` | `planet_bushings_k`
+`output_shaft` | `valve_spool` | `snap_pins` | `print_bearings_motor` | `print_bearings_output` | `planet_pins_k` | `planet_bushings_k`
 (k = 1…liczba stopni; `-D gear_stage=k` wybiera stopień dla `section_gear`).
 Części eksportowane są w orientacji do druku (oś Z ‖ oś silnika, łopatka płasko).
 
@@ -125,6 +130,49 @@ Części eksportowane są w orientacji do druku (oś Z ‖ oś silnika, łopatka
     - **Łożyska HK satelitów**: drukowana tuleja (wałeczki nie mieszczą się w ściance ≈ 2 mm).
     - **Sworznie satelitów**: leżąco, ze ścięciem 10 % średnicy od spodu.
     Zalecenia druku: H2D, PA12-CF albo PETG do prób, dysza 0.4 mm (łożyska lepiej 0.2 mm), bez podpór.
+19. **Zawór LEWO–STOP–PRAWO w tylnej pokrywie** (tylko silnik dwukierunkowy, panel „Zawór
+    LEWO–STOP–PRAWO i szybkozłączka”). Dobór liczy pvm-core (`parts::valve`), model tylko go buduje.
+    - **Gniazdo szybkozłączki.** AUTO wybiera najmniejszy gwint walcowy, przy którym prędkość
+      w przelocie szybkozłączki v = Q_rzecz / (π·d²/4) ≤ 25 m/s. Q_rzecz = Q_air/Π = V_g·(n_opt/60)·ε_fill·k_leak
+      (wzory 6 i 18) w punkcie mocy maksymalnej. Powyżej 30 m/s pojawia się ostrzeżenie o dławieniu.
+      Na biegu jałowym n₀ silnik bez obciążenia dławi się na własnym dolocie d_in, więc V_g·n₀ zawyżałoby pobór dwukrotnie.
+      Tablica w kodzie:
+
+      | Gwint | Zarys | D × P [mm] | D₁ [mm] | Długość gwintu | Ścianka bossu | Przelot = kanały | Wąż |
+      |---|---|---|---|---|---|---|---|
+      | M5 | ISO 261, 60° | 5.000 × 0.800 | 4.134 | 5 | 4.0 | Ø2.5 | Ø4 |
+      | G1/8 | ISO 228-1, 55° | 9.728 × 0.907 | 8.566 | 8 | 4.0 | Ø4.0 | Ø6 |
+      | G1/4 | ISO 228-1, 55° | 13.157 × 1.337 | 11.445 | 11 | 5.0 | Ø6.0 | Ø8 |
+      | G3/8 | ISO 228-1, 55° | 16.662 × 1.337 | 14.950 | 12 | 6.0 | Ø8.0 | Ø10 |
+      | G1/2 | ISO 228-1, 55° | 20.955 × 1.814 | 18.632 | 14 | 7.5 | Ø10.0 | Ø12 |
+
+      Ścianka bossu = max(tablica, 0.35·D). Przeloty i obrysy to typowe wartości szybkozłączek wtykowych.
+    - **Gwint drukowany**: prawdziwa helisa (zarys trapezowy, wierzchołek P/8 albo 0.1·P), luz promieniowy
+      `th_clear` = 0.25 mm (suwak w GUI), fazowanie 45° na wejściu, podcięcie 1 mm za gwintem. Oś gwintu
+      jest prostopadła do stołu, więc warstwy nie rozwarstwiają się pod naciskiem. Szybkozłączka uszczelnia się
+      czołowo na płaskiej przylgi o średnicy obrysu złączki.
+    - **Suwak** ma oś w osi statora. Porty P/A/B leżą na jednym poziomie, P = 0°, A = +90°, B = −90°.
+      Obrót wynosi ±45°. Kieszeń na obwodzie łączy P z A albo z B. Ma kąty ±(45° + w), wysokość 1.5·d,
+      strop sfazowany 45°, a jej pole jest ≥ π·d²/4. Cztery otwory ±90°, ±135° prowadzą do kanału wydechu
+      w osi. Wylot jest przez środek pokrętła. Port mieści się w półkącie w ≤ 15°, więc między kieszenią a
+      otworami zostaje ≥ 15° przylgi. Średnica suwaka wynika z ID O-ringu (naciąg 4 % na dnie rowka dynamicznego 0.9·CS).
+      Otwór korpusu ma +0.1 mm, a suwak −0.2 mm. Suwak trzyma osiowo stalowy kołek styczny do rowka (otwór ślepy ‖ Y).
+    - **Pokrętło** jest jedną częścią z suwakiem. Tarcza i dźwignia są nad nakrętkami śrub. Zatrzask ma
+      języczek 1.6 mm wzdłuż dźwigni i wypust 45° wchodzący we wgłębienia na pokrywie (napięcie wstępne 0.4 mm).
+      Ogranicznik ±45° to kołek pod tarczą w łukowym rowku pokrywy. Litery P / 0 / L na tarczy
+      ustawiają się pod trójkątnym znacznikiem przy szybkozłączce. Widok od tyłu: dźwignia w dół to STOP,
+      w prawo PRAWO (P→A), w lewo LEWO (P→B).
+    - **Kanały A/B**: okno w komorze (Ø d_in, łezka) → kanał osiowy Ø d w żeberku statora →
+      O-ring czołowy (rowek statyczny w pokrywie, ≥ 0.8 mm do otworów śrub) → kanał łezkowy wokół
+      suwaka, między suwakiem a śrubami albo, gdy się nie mieści, na zewnątrz nich (MICRO, wtedy obrys pokrywy rośnie).
+      Wydech dolny statora (270°) zostaje otwarty jak dotąd.
+    - **Druk bez podpór**: pokrywa leży tyłem na stole. Kanały poziome mają strop łezkowy 45°, ślepe dna
+      (otwór suwaka, wydech) są stożkami 45°, a wszystkie elementy na tylnej ścianie są wgłębieniami.
+      Stożkowe dno otworu suwaka nad łożyskiem kosztuje ok. R_v grubości pokrywy. Pokrywa ma T_r ≈ 36 / 48 / 68 mm
+      (MICRO / STANDARD / HEAVY). Suwak leży pokrętłem na stole. Rowki O-ringów mają krótki zwis
+      0.9·CS (do 2.25 mm), co FDM mostkuje.
+    - **Szczelność**: między portami uszczelnia tylko pasowanie suwaka (luz 0.15 mm). Przy ciągłej pracy
+      trzeba nasmarować suwak smarem do pneumatyki. O-ringi odcinają tylko atmosferę z przodu i z tyłu.
 
 ## Czego model jeszcze nie ma
 

@@ -96,7 +96,8 @@ fn rot(v: V3, yaw: f32, pitch: f32) -> V3 {
 pub fn controls(ui: &mut Ui, st: &mut ViewerState) {
     ui.horizontal_wrapped(|ui| {
         ui.checkbox(&mut st.section, "Przekrój połówkowy");
-        ui.checkbox(&mut st.ghost_housing, "Korpus półprzezroczysty");
+        ui.checkbox(&mut st.ghost_housing, "Korpus półprzezroczysty")
+            .on_hover_text("Stator i wieńce przekładni, a z zaworem także pokrywa tylna (korpus zaworu)");
         ui.label("Rozstrzelenie");
         ui.add(egui::Slider::new(&mut st.explode, 0.0..=1.5).show_value(false));
         if ui.button("Widok domyślny").clicked() {
@@ -381,13 +382,16 @@ fn render(model: &Model, st: &ViewerState, rect: Rect, ppp: f32) -> ColorImage {
     let light = V3::new(-0.35, 0.45, 1.0).norm(); // w układzie kamery
 
     let mut ghosts = Vec::new();
+    // Z zaworem pokrywa tylna jest korpusem zaworu — półprzezroczysta razem ze statorem,
+    // żeby było widać suwak i kanały.
+    let has_valve = model.parts.iter().any(|p| p.name == "valve_spool");
     for (pi, part) in model.parts.iter().enumerate() {
         if st.hidden.contains(&part.group) {
             continue;
         }
         let base = part_color(&part.name);
         let rgb = [f32::from(base.r()), f32::from(base.g()), f32::from(base.b())];
-        let ghost = st.ghost_housing && part.group == Group::Housing;
+        let ghost = st.ghost_housing && (part.group == Group::Housing || (has_valve && part.name == "cover_rear"));
         let offset = V3::new(0.0, 0.0, (part.center.z - c.z) / span * st.explode * span * 1.2);
         let cut = st.section && !ghost;
         for (t, n) in part.tris.iter().zip(&part.normals) {

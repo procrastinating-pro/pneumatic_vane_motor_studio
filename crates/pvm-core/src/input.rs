@@ -148,6 +148,36 @@ impl Default for PrintInput {
     }
 }
 
+/// [ZAŁ.] Rozmiar gniazda szybkozłączki zaworu: AUTO albo wymuszony.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum PortSize {
+    #[default]
+    Auto,
+    M5,
+    G1_8,
+    G1_4,
+    G3_8,
+    G1_2,
+}
+
+/// Domyślny luz promieniowy gwintu drukowanego [m].
+pub const THREAD_CLEARANCE_DEFAULT: f64 = 0.25e-3;
+
+/// [ZAŁ.] Zintegrowany zawór obrotowy LEWO–STOP–PRAWO w tylnej pokrywie (tylko silnik dwukierunkowy).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ValveInput {
+    pub enabled: bool,
+    pub port: PortSize,
+    /// Luz promieniowy gwintu drukowanego pod szybkozłączkę [m].
+    pub thread_clearance: f64,
+}
+
+impl Default for ValveInput {
+    fn default() -> Self {
+        Self { enabled: false, port: PortSize::Auto, thread_clearance: THREAD_CLEARANCE_DEFAULT }
+    }
+}
+
 /// Kompletne wejście projektu (serializowane do JSON).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DesignInput {
@@ -164,6 +194,9 @@ pub struct DesignInput {
     /// Części drukowane do próbnego montażu; starsze pliki projektu → wartości domyślne.
     #[serde(default)]
     pub print: PrintInput,
+    /// Zawór rewersyjny z gniazdem szybkozłączki; starsze pliki projektu → wyłączony.
+    #[serde(default)]
+    pub valve: ValveInput,
 }
 
 /// Presety startowe = warianty liczbowe z rozdz. 4 zwiad.pdf.
@@ -264,6 +297,7 @@ impl DesignInput {
             gearbox_next: Vec::new(),
         sealing: SealingInput::default(),
         print: PrintInput::default(),
+        valve: ValveInput::default(),
         }
     }
 }
@@ -321,6 +355,7 @@ fn micro() -> DesignInput {
         gearbox_next: Vec::new(),
         sealing: SealingInput::default(),
         print: PrintInput::default(),
+        valve: ValveInput::default(),
     }
 }
 
@@ -383,6 +418,7 @@ fn standard() -> DesignInput {
         gearbox_next: Vec::new(),
         sealing: SealingInput::default(),
         print: PrintInput::default(),
+        valve: ValveInput::default(),
     }
 }
 
@@ -448,5 +484,6 @@ fn heavy() -> DesignInput {
         gearbox_next: Vec::new(),
         sealing: SealingInput::default(),
         print: PrintInput::default(),
+        valve: ValveInput::default(),
     }
 }

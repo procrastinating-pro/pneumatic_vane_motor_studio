@@ -2,16 +2,16 @@
 
 Desktopowa aplikacja inżynierska w Rust do projektowania **pneumatycznych silników łopatkowych drukowanych w 3D** (FDM + mSLA): od średnicy korpusu albo wymaganego obciążenia do pełnej geometrii, osiągów, przekładni planetarnej, doboru części znormalizowanych i zaleceń DFM.
 
-> **Status projektu:** Etap 6 zakończony — obliczenia (52 testy w workspace), GUI w stylu
+> **Status projektu:** Etap 7 zakończony — obliczenia (75 testów w workspace), GUI w stylu
 > „Industrial Dark Mode”, eksport projektu (JSON), raportów (Markdown/CSV) i modelu 3D (STL)
-> razem z przekładnią planetarną oraz podgląd 3D całego złożenia w aplikacji.
+> razem z przekładnią planetarną i zaworem LEWO–STOP–PRAWO oraz podgląd 3D całego złożenia w aplikacji.
 > Wartości oznaczone ❓ (lista niżej, „Otwarte kwestie”) są tymczasowe.
 
 ![Projekt silnika — przekrój, wyniki i diagnostyka](zrzuty/projekt_silnika.png)
 
 ---
 
-## Co program będzie liczył
+## Co program liczy
 
 | Ścieżka | Wejście | Wynik |
 |---|---|---|
@@ -23,9 +23,15 @@ Dodatkowo:
 
 - **Dobór części znormalizowanych** — wał (HMH, docisk D-shaft, wpust DIN 6885), łożyska kulkowe/igiełkowe (L10h ≥ 2000 h, reguła -ZZ / -2RS), O-ringi pokryw, uszczelnienie wału (O-ring / X-ring / simmering) z wymiarami rowków.
 - **Weryfikator przekładni planetarnej** — warunki montażu i sąsiedztwa, grubość wieńca, piasta koła słonecznego, naprężenia Lewisa przy utyku.
+- **Mocowanie satelitów** — łożysko igiełkowe HK, jeśli ścianka satelity pod nim ma ≥ 1.2 mm; wtedy sworzeń
+  ma średnicę bieżni łożyska. W przeciwnym razie satelita obraca się bezpośrednio na sworzniu Ø3 mm
+  (otwór +0.15 mm). Ta sama decyzja trafia do BOM, modelu 3D i drukowanych zamienników.
 - **DFM** — korekty CAD i materiały dla Bambu Lab H2D (FDM) oraz Elegoo Saturn 4 Ultra 16K (mSLA).
 - **Diagnostyka** — ustrukturyzowane komunikaty `Info` / `Warning` / `CriticalError` dla każdego warunku granicznego.
 - **Eksport** — projekt i wyniki do JSON, raport BOM + DFM do Markdown / CSV.
+- **Zawór LEWO–STOP–PRAWO** (silnik dwukierunkowy) — obrotowy suwak w tylnej pokrywie zasilany jednym wężem,
+  gniazdo szybkozłączki M5…G1/2 dobierane z prędkości w przelocie (≤ 25 m/s), drukowany gwint walcowy
+  z luzem i fazą, pokrętło z zatrzaskiem i ogranicznikiem (szczegóły: `cad/README.md`, założenie 19).
 
 Presety startowe: **MICRO Ø22 mm**, **STANDARD Ø40 mm**, **HEAVY Ø70 mm**.
 
@@ -33,7 +39,7 @@ Presety startowe: **MICRO Ø22 mm**, **STANDARD Ø40 mm**, **HEAVY Ø70 mm**.
 
 ## Zrzuty ekranu
 
-Wszystkie zrzuty pokazują preset STANDARD Ø40 mm z przekładnią i = 4.
+Zrzuty pokazują preset STANDARD Ø40 mm z przekładnią i = 4 (zrzut zaworu: jego wariant dwukierunkowy).
 
 **Projekt silnika z wykonalnymi wariantami.** Lewy panel zawiera kierunek obrotów, listę wariantów
 z przyciskiem „Zastosuj” i suwaki z kolorowymi strefami. Na środku jest przekrój z łopatkami
@@ -51,6 +57,12 @@ zazębienia ewolwentowego.
 ![Podgląd 3D](zrzuty/podglad_3d.png)
 
 ![Podgląd 3D — przekrój](zrzuty/podglad_3d_przekroj.png)
+
+**Zawór LEWO–STOP–PRAWO.** Silnik dwukierunkowy STANDARD z zaworem (κ_r = 0.86). Po lewej sekcja zaworu
+z doborem gniazda AUTO: G1/4, przelot Ø6 mm, 22 m/s, suwak Ø23.4 mm. W przekroju tylnej pokrywy widać drukowany
+gwint gniazda szybkozłączki, kanał zasilania i obrotowy suwak z pokrętłem.
+
+![Zawór LEWO–STOP–PRAWO](zrzuty/zawor.png)
 
 **Części i BOM.** Wał silnika i wał wyjściowy, łożyska z trwałością L10h, uszczelnienia i lista części.
 
@@ -75,6 +87,9 @@ jak program rozstrzyga luki i sprzeczności w PDF. Każdy wzór i każda liczba 
 ma odnośnik do niego (np. „wzór 12”, „rozdz. 4”) albo do rozstrzygnięcia D1–D31 opisanego
 w komentarzu przy implementacji. Założenia konstrukcyjne modelu 3D są w `cad/README.md` ([ZAŁ.]).
 
+> **Uwaga:** opracowanie `zwiad.pdf` zostało wygenerowane przez AI; wzory i dane katalogowe wymagają
+> weryfikacji w literaturze i katalogach producentów przed użyciem w praktyce.
+
 ---
 
 ## Struktura (Cargo Workspace)
@@ -82,20 +97,25 @@ w komentarzu przy implementacji. Założenia konstrukcyjne modelu 3D są w `cad/
 ```
 pneumatyczny_silnik_lopatkowy/
 ├─ Cargo.toml              # [workspace]
-├─ run.sh                  # GUI | stl | raport | test
+├─ run.sh                  # GUI | stl | raport | przekladnia | test
+├─ kopiuj.sh               # kopia projektu bez plików z .gitignore (opcjonalnie .zip)
+├─ data/Dane.md            # treść zwiad.pdf + rozstrzygnięcia luk i sprzeczności
+├─ zrzuty/                 # zrzuty ekranu GUI użyte w README
 ├─ cad/                    # model OpenSCAD: pvm_motor.scad, build.sh, README (założenia [ZAŁ.])
 │  └─ build/<wariant>/     # params.scad, stl/, asm/ (podgląd 3D), raport.txt, projekt.json
 └─ crates/
    ├─ pvm-core/            # czysta biblioteka obliczeniowa, zero zależności UI
    │  ├─ src/
    │  │  ├─ physics/       # geometria, V_g, przepływ, wąż, osiągi, skalowanie
-   │  │  ├─ parts/         # katalogi + dobór wału, łożysk, uszczelnień
+   │  │  ├─ parts/         # katalogi + dobór wału, łożysk, uszczelnień, zaworu (valve.rs)
    │  │  ├─ design.rs      # ścieżki B i C → DesignReport
    │  │  ├─ gearbox.rs     # przekładnia planetarna, Lewis
    │  │  ├─ gear_profile.rs# zarysy ewolwentowe, fazy zazębienia
    │  │  ├─ report.rs      # BOM / DFM → Markdown, CSV
    │  │  └─ dfm.rs, diagnostics.rs, units.rs, error.rs …
-   │  └─ tests/            # regresja MICRO / STANDARD / HEAVY, zazębienie, raporty, przypadki brzegowe
+   │  ├─ examples/         # raport, przekladnia (wywoływane przez run.sh)
+   │  └─ tests/            # regresja MICRO / STANDARD / HEAVY, zazębienie, przekładnia wielostopniowa,
+   │                       # rowki rotora, zawór, raporty, przypadki brzegowe
    ├─ pvm-gui/             # eframe / egui / egui_plot
    │  └─ src/
    │     ├─ tabs/          # Projekt silnika | Przekładnia | Podgląd 3D | Części & BOM | DFM | Stanowisko & eksport
@@ -124,7 +144,26 @@ cargo test -p pvm-core          # testy regresyjne i brzegowe
 cargo clippy --all-targets       # lint (unwrap/expect zabronione)
 cargo run  -p pvm-gui --release # aplikacja desktopowa
 cargo run -p pvm-core --example raport -- standard   # raport Markdown presetu na stdout
-cad/build.sh standard            # model 3D + STL (wymaga openscad), szczegóły: cad/README.md
+cad/build.sh standard            # model 3D + STL (openscad-nightly albo openscad), szczegóły: cad/README.md
+```
+
+To samo krócej przez `run.sh` (`./run.sh help` pokazuje listę):
+
+```bash
+./run.sh                         # GUI (release)
+./run.sh projekt.json            # GUI od razu z projektem
+./run.sh stl standard            # model 3D + STL: micro | standard | heavy | projekt.json
+./run.sh raport heavy            # raport Markdown na ekran
+./run.sh przekladnia standard 20 cad/projects/i20.json   # dobór stopni dla i = 20, zapis projektu
+./run.sh test                    # cargo test --workspace
+```
+
+Kopia projektu bez `target/`, `cad/build/`, `eksport/` i innych plików z `.gitignore`
+(nowe, niezacommitowane pliki też są kopiowane):
+
+```bash
+./kopiuj.sh ~/kopia_pvm          # kopia do folderu
+./kopiuj.sh ~/kopia_pvm --zip    # kopia + archiwum ~/kopia_pvm.zip
 ```
 
 ---
@@ -143,7 +182,8 @@ Eksport STL zapisuje projekt w `cad/projects/<nazwa>.json` i uruchamia `cad/buil
 Wynik trafia do `cad/build/<nazwa>/stl/`.
 Satelity są tam jako komplet na jednym stole (`planets_k.stl`). W `stl/zamienniki/` są drukowane
 zamienniki części kupnych do próbnego montażu z samego druku: kołki zatrzaskowe zamiast śrub,
-łożyska wałeczkowe print-in-place, sworznie satelitów i tuleje w miejsce łożysk HK. Służą do sprawdzenia
+łożyska wałeczkowe print-in-place i sworznie satelitów. Sworzeń ma średnicę bieżni łożyska HK
+z BOM i drukowaną tuleję w miejsce łożyska. Gdy łożysko się nie mieści, sworzeń ma Ø3 mm i tuleja nie powstaje. Służą do sprawdzenia
 pasowań, a nie do pracy pod ciśnieniem (szczegóły: `cad/README.md`, założenie 18).
 
 **Podgląd 3D** (zakładka „Podgląd 3D”) pokazuje całe złożenie z ostatniego eksportu: silnik,
@@ -151,7 +191,7 @@ przekładnię, łożyska i śruby. Obraz rysuje procesor, więc karta graficzna 
 Obsługa: LPM obrót, PPM przesunięcie, kółko zoom. Do dyspozycji są przekrój połówkowy, rozstrzelenie,
 półprzezroczysty korpus i widoczność grup części. Po zmianie parametrów pojawia się
 „MODEL NIEAKTUALNY” i model przebudowuje się sam po 1,5 s bez zmian (opcja „przebudowuj
-automatycznie”, OpenSCAD zajmuje ok. 1–2 min). Do tego czasu widać poprzednią wersję.
+automatycznie”; z openscad-nightly trwa to kilka sekund, ze starym openscad ok. 1–2 min). Do tego czasu widać poprzednią wersję.
 
 **Przekładnia wielostopniowa** (zakładka „Przekładnia”) działa tak:
 - Wpisujesz przełożenie i albo obroty wyjścia n_out, a program dobiera liczbę stopni i koła.
@@ -174,6 +214,17 @@ minimum wydruku co piasta (spec. D6). Rowki, które nachodzą na siebie, to bł�
 i wydech dolny. Na przekroju przełącza się kierunek zasilania. Rowki promieniowe sięgają bliżej wału,
 więc zwykle trzeba zwiększyć κ_r (STANDARD: κ_r ≥ 0.86).
 
+**Zawór LEWO–STOP–PRAWO** (lewy panel, sekcja „Zawór LEWO–STOP–PRAWO i szybkozłączka”):
+- Włączenie zaworu przełącza silnik na dwukierunkowy.
+- Rozmiar gniazda: AUTO albo wymuszony M5, G1/8, G1/4, G3/8, G1/2.
+- Luz gwintu drukowanego ustawia się suwakiem 0–0.6 mm (domyślnie 0.25 mm).
+- Linia stanu pod suwakiem pokazuje dobrany gwint i prędkość w przelocie.
+- Wymiary zaworu są w zakładce „Części & BOM”. BOM zawiera szybkozłączkę, 2 O-ringi suwaka,
+  2 O-ringi czołowe kanałów A/B i kołek ustalający.
+- Model 3D dostaje część `valve_spool` (suwak z pokrętłem), a `cover_rear` staje się korpusem zaworu.
+- Wyniki AUTO dla presetów: MICRO G1/8 (16 m/s), STANDARD G1/4 (22 m/s), HEAVY G1/2 (27 m/s, tylko informacja).
+- Projekty JSON zapisane przed dodaniem zaworu wczytują się z wyłączonym zaworem.
+
 **Wykonalne warianty** (lewy panel, pod kierunkiem obrotów) przeszukują siatkę z, κ_r, α_v, λ_L,
 b_v i średnicy wlotu, czyli kilka tysięcy przeliczeń. Korpus, materiał, zasilanie i wał zostają bez
 zmian. Na liście są tylko warianty bez błędów krytycznych, z przekładnią dobraną na nowo, jeśli jest
@@ -192,6 +243,22 @@ taki istnieje. Kod: `pvm_core::optimize`, bez nowych wzorów, bo każdy kandydat
 | 4 | Eksport BOM / DFM (Markdown, CSV), projekt JSON, STL z GUI, motyw Industrial Dark | ✅ gotowe (36 testów) |
 | 5 | Zazębienie ewolwentowe (schemat + 3D), przekładnia w STL, zakładka „Podgląd 3D” | ✅ gotowe (42 testy) |
 | 6 | Przekładnia wielostopniowa: dobór do zadanego przełożenia, weryfikacja per stopień, 3D | ✅ gotowe (52 testy) |
+| 7 | Mocowanie satelitów (łożysko albo sworzeń) w BOM i CAD; zawór LEWO–STOP–PRAWO z gniazdem szybkozłączki; openscad-nightly | ✅ gotowe (75 testów), wydruk fizyczny niesprawdzony |
+
+### Weryfikacja w trakcie prac
+
+Ile razy kod i model sprawdzano podczas powstawania projektu (etapy 1–7, policzone z zapisów sesji):
+
+| Rodzaj sprawdzenia | Liczba uruchomień |
+|---|---|
+| Testy automatyczne (`cargo test`) | 63 |
+| Lint (`cargo clippy`) | 39 |
+| Budowa modelu 3D w OpenSCAD (pełne budowy i przekroje kontrolne) | 86 |
+| Zrzuty ekranu GUI do oceny wyglądu | 35 |
+
+Liczone są uruchomienia, nie tylko udane przebiegi: wliczone są też te, które wykryły błąd do poprawy.
+Stan końcowy: 75 testów przechodzi, clippy bez ostrzeżeń, wszystkie presety budują się w OpenSCAD.
+Fizycznego wydruku i próby pod ciśnieniem jeszcze nie było.
 
 ### Otwarte kwestie (wartości tymczasowe w kodzie)
 
@@ -208,3 +275,14 @@ Wymagają danych od autora projektu (w kodzie przy każdej z nich jest komentarz
 
 - **Bambu Lab H2D** (FDM): korpus, pokrywy, rotor (Ø40+), łopatki, koła zębate — PA12-CF (alternatywy: PET-CF, PC, PA6-CF), uszczelki TPU.
 - **Elegoo Saturn 4 Ultra 16K** (mSLA): tuleja statora (gładź cylindra), elementy MICRO — żywica High-Temp / Engineering Rigid, Tough 2.0.
+
+---
+
+## Licencja
+
+Copyright 2026 Tomasz Gryska
+
+Projekt jest udostępniany na licencji **Apache 2.0**, pełny tekst jest w pliku [`LICENSE`](LICENSE).
+Wolno go używać, zmieniać i rozpowszechniać, także komercyjnie, pod warunkiem zachowania informacji
+o licencji i autorze oraz oznaczenia zmienionych plików. Licencja obejmuje też patenty
+autorów wkładu (sekcja 3), ale nie daje prawa do nazwy projektu (sekcja 6).

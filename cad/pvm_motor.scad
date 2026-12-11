@@ -46,8 +46,60 @@ shaft_bore = d_shaft + 0.2;          // [ZAŁ.] luz wału w pokrywach (wał nie 
 bearing_recess = 0.3;                // [ZAŁ.] łożysko tylne cofnięte od czoła rotora
 seal_len = seal_kind == "lip" ? seal_pocket_w : 1.0 + seal_groove_w;
 T_f = max(l_sp + t_fl, bearing_B + seal_len + t_min_tech);   // pokrywa przednia (z czopem)
-T_r = max(l_sp + t_fl, bearing_recess + bearing_B + t_min_tech);
+T_r0 = max(l_sp + t_fl, bearing_recess + bearing_B + t_min_tech);   // pokrywa tylna bez zaworu
 stub = 3 * d_shaft;                  // [ZAŁ.] czop wyjściowy wału
+
+// ------------------------------------------------------------ zawór LEWO–STOP–PRAWO [ZAŁ.]
+// Dobór (gniazdo, kanały, suwak, O-ringi, kołek) liczy pvm-core (parts::valve), tu tylko konstrukcja.
+// Suwak ma oś w osi statora (0,0), za pokrywą. Układ zaworu: kąt a ↔ kąt silnika 90° + a;
+// P = 0° (do góry, szybkozłączka), A = +90° (lewo, port 133°), B = −90° (prawo, port 47°).
+// Obrót suwaka φ: PRAWO = +45° (P→A, B→wydech), STOP = 0 (P zaślepione, A i B na wydech),
+// LEWO = −45° (P→B, A→wydech). Widok od tyłu (z +Z): dźwignia w dół = STOP, w prawo = PRAWO.
+// Pokrywa drukuje się tyłem na stole (do góry = −Z), więc kanały poziome mają strop łezkowy
+// zwrócony ku −Z (zwis 45°), a ślepe dna otworów są stożkami 45°.
+valve_on = !is_undef(has_valve) && has_valve == 1 && rev;
+vR = v_D / 2;
+dc = v_dc;
+v_bore = v_D + 0.1;                  // [ZAŁ.] otwór korpusu (+0.1 jak gniazda H2D)
+v_spool = v_D - 0.2;                 // [ZAŁ.] suwak: luz promieniowy 0.15 mm w otworze
+v_w = valve_on ? asin(min(1, dc / 2 / vR)) : 0;   // półkąt portu na obwodzie suwaka
+z0 = L_ch + l_sp;                    // czoło statora = przylga pokrywy tylnej
+z_brg_top = L_ch + bearing_recess + bearing_B;
+// stos suwaka, u = 0 na czole suwaka (strona komory), rośnie ku tyłowi
+u_g1 = 1.5 + v_or_w / 2;                                   // dolny rowek O-ringu
+u_pk0 = 1.5 + v_or_w + 2.0;                                // strop kieszeni (faza 45°)
+u_pk1 = u_pk0 + v_pocket_h;                                // dno kieszeni
+u_port = u_pk1 - dc / 2 - 0.3;                             // oś portów P/A/B i otworów wydechu
+u_g2 = u_pk1 + 2.0 + v_or_w / 2;                           // górny rowek O-ringu
+u_ret = u_g2 + v_or_w / 2 + 2.0 + v_pin_d / 2;             // rowek kołka ustalającego
+u_face = max(u_ret + v_pin_d / 2 + 1.5, u_port + th_len + 2.0 + dc / 2);   // + gniazdo szybkozłączki
+zv0 = max(z_brg_top + t_min_tech + 0.5 + v_bore / 2,       // dno stożkowe otworu nad łożyskiem
+          z0 + t_min_tech + dc / 2 * sqrt(2) - u_port);    // kanały A/B nad przylgą
+z_p = zv0 + u_port;
+z_back = zv0 + u_face;
+T_r = valve_on ? z_back - L_ch : T_r0;
+// kanały A/B: przy statorze w żeberkach na kątach portów, dalej w pokrywie wokół suwaka
+f_or_od = f_or_id + 2 * f_or_cs;                           // rowek czołowy: O-ring oparty o ściankę zewn.
+// promień żeberka: ścianka do otworu statora, przylga rowka czołowego, ≥ 0.8 mm do otworów śrub
+// (|R_c∠a − R_b∠b| ≥ need ⇔ R_c ≥ R_b·cosΔ + √(need² − R_b²·sin²Δ), gdy need > R_b·|sinΔ|)
+function rc_bolt(need) = max([0, for (a = [133, 47])   // = port_angles A/B (definiowane niżej)
+    for (b = bolt_angles)
+    let (dl = a - b, s = R_b * sin(dl), c = R_b * cos(dl))
+    abs(s) < need && c > 0 ? c + sqrt(need * need - s * s) : 0]);
+R_c = max(D_s / 2 + t_min_tech + dc / 2, D_s / 2 + 0.8 + f_or_od / 2,
+          rc_bolt(f_or_od / 2 + bolt_hole / 2 + 0.8));
+r_lug = f_or_od / 2 + 1.6;
+// pokrętło (jedna część z suwakiem)
+g_k = max(nut_h + 0.6, 2.0);       // szczelina pokrętło–pokrywa: dźwignia nad nakrętkami
+t_k = 4.0;                           // grubość tarczy i dźwigni
+k_r = vR + 6.5;                      // promień tarczy
+r_det = vR + 3;                      // zatrzask: wgłębienia 45° w pokrywie, wypust na języczku
+r_stop = vR + 4;                     // ogranicznik ±45°: kołek pod tarczą w łukowym rowku
+l_tongue = 9;                        // języczek zatrzasku (wzdłuż dźwigni)
+L_lev = r_det + l_tongue + 6;        // dźwignia (szer. 9 mm), nasada języczka w niej
+y_f = max(k_r + 3 + port_body_d / 2, vR + 1.6 + th_D / 2 + th_clear + th_chamfer);   // oś szybkozłączki
+port_boss_r = max(port_body_d / 2, th_D / 2 + th_clear + port_wall);
+z_ret = zv0 + u_ret;
 
 // Pochodne z pvm-core / DFM
 L_rot = L_ch - ax_clear;             // rotor krótszy o luz osiowy Δ_ax
@@ -107,6 +159,20 @@ if (has_gearbox == 1) {
                  s == 0 ? "; słoneczne na wale silnika" : "; słoneczne jednolite z jarzmem stopnia poprzedniego"));
     echo(str("Wyjście: 2 × ", out_bearing_name, ", wał Ø", out_d, " ", out_conn));
 }
+if (valve_on) {
+    d_bolt_ab = min([for (k = [0, 1]) for (b = bolt_angles)
+        norm([R_c * cos(port_angles[k]) - R_b * cos(b), R_c * sin(port_angles[k]) - R_b * sin(b)])]) - f_or_od / 2 - bolt_hole / 2;
+    echo(str("Zawór LEWO–STOP–PRAWO: gniazdo ", port_name, " (", port_bspp == 1 ? "BSPP 55°" : "metryczny 60°",
+             ", D ", th_D, " × P ", th_P, ", D1 ", th_D1, ", długość ", th_len, " mm, luz ", th_clear, ", faza ", th_chamfer,
+             ", ścianka bossu ", port_wall, " mm)"));
+    echo(str("  Suwak Ø", v_D, " mm (otwór ", v_bore, ", suwak ", v_spool, "), kanały Ø", dc, " mm, port ±", v_w,
+             "°, kieszeń ", v_pocket_h, " × ", v_pocket_t, " mm, O-ringi 2 × ", v_or_id, "×", v_or_cs,
+             ", czołowe 2 × ", f_or_id, "×", f_or_cs, ", kołek Ø", v_pin_d, "×", v_pin_len));
+    echo(str("  Pokrywa tylna z zaworem T_r = ", T_r, " mm; kanały A/B wokół suwaka na r = ", r_m,
+             r_m > r_m_in ? " (poza śrubami — obrys pokrywy powiększony)" : " (między suwakiem a śrubami)"));
+    echo(str("  Ścianka rowek czołowy A/B – otwór śruby: ", d_bolt_ab, " mm", d_bolt_ab < 0.8 ? "  <-- ZA MAŁO!" : "  (OK)"));
+    echo("  Położenia (widok od tyłu): dźwignia w dół = STOP, w prawo = PRAWO (P→A), w lewo = LEWO (P→B).");
+}
 
 // ------------------------------------------------------------ 2D pomocnicze
 module flange2d() {
@@ -141,16 +207,35 @@ module stator() {
     difference() {
         union() {
             translate([0, 0, -l_sp]) cylinder(d = D_ext, h = L_ch + 2 * l_sp);
-            for (z0 = [-l_sp, L_ch + l_sp - t_fl]) translate([0, 0, z0]) linear_extrude(t_fl) flange2d();
+            for (zf = [-l_sp, L_ch + l_sp - t_fl]) translate([0, 0, zf]) linear_extrude(t_fl) flange2d();
+            if (valve_on) for (a = [port_angles[0], port_angles[1]]) rotate(a) port_lug();
         }
         translate([0, 0, -l_sp - 1]) cylinder(d = bore_cad, h = L_ch + 2 * l_sp + 2);
         bolt_holes(L_ch + 2 * l_sp + 2, -l_sp - 1);
-        for (a = port_angles)
+        // z zaworem porty A/B prowadzą kanałami do pokrywy; wydech dolny zostaje otwarty
+        for (a = valve_on ? [port_angles[2]] : port_angles)
             translate([0, 0, L_ch / 2]) rotate([0, 90, a])
                 translate([0, 0, D_s / 2 - 1]) cylinder(d = port_d, h = t_wall + 2);
+        if (valve_on) for (a = [port_angles[0], port_angles[1]]) rotate(a) port_lug_channel();
         marker(-l_sp, up = false);
         marker(L_ch + l_sp, up = true);
     }
+}
+
+// Żeberko portu A/B na statorze (oś X): kanał osiowy Ø dc od okna w komorze do czoła statora.
+// Stator drukuje się przodem na stole (do góry = +Z): spód żeberka sfazowany 45°, okno łezkowe ku +Z.
+z_win = L_ch - 0.5 - port_d / 2 * sqrt(2);                 // okno tuż przed czopem pokrywy
+z_lug0 = z_win - max(port_d, dc) / 2 - 1.5;
+module port_lug() {
+    drop = R_c + r_lug - (D_ext / 2 - 1);
+    hull() {
+        translate([R_c, 0, z_lug0]) cylinder(r = r_lug, h = z0 - z_lug0);
+        translate([D_ext / 2 - 1 - r_lug, 0, z_lug0 - drop]) cylinder(r = r_lug, h = eps);
+    }
+}
+module port_lug_channel() {
+    td_rod([D_s / 2 - 1, 0, z_win], [R_c, 0, z_win], port_d, up = true);
+    translate([R_c, 0, z_win]) cylinder(d = dc, h = z0 - z_win + 1);
 }
 
 // ------------------------------------------------------------ pokrywy
@@ -184,7 +269,192 @@ module cover_front() {
     }
 }
 
+// ------------------------------------------------------------ kanały i gwinty pod druk [ZAŁ.]
+// Kanał poziomy o przekroju łezki: okrąg + daszek 45° (bez podpór). up = true → daszek ku +Z.
+module td_blob(d, up) {
+    hull() {
+        sphere(d = d, $fn = 24);
+        translate([0, 0, (up ? 1 : -1) * d / 2 * sqrt(2)]) cube(0.01, center = true);
+    }
+}
+module td_rod(p1, p2, d, up = false) { hull() { translate(p1) td_blob(d, up); translate(p2) td_blob(d, up); } }
+module td_path(pts, d, up = false) { for (k = [0 : len(pts) - 2]) td_rod(pts[k], pts[k + 1], d, up); }
+
+// Wypełnienie gwintu zewnętrznego (śruby) powiększone o luz `clr` — odjęte od korpusu daje gwint
+// wewnętrzny. Oś +Z od 0 (czoło) do L, prawozwojny. Zarys trapezowy: kąt `ang`, wierzchołek P/8
+// (metryczny) albo 0.1·P (Whitworth), stopa pod D1. Fazowanie 45° na wejściu.
+module thread_cutter(D, P, L, D1, ang, clr, ch) {
+    fn = 40;
+    r_min = D1 / 2 + clr;
+    r_maj = D / 2 + clr;
+    h = r_maj - r_min + 0.05;
+    w_c = (ang > 57.5 ? 0.125 : 0.1) * P;
+    w_b = w_c + 2 * h * tan(ang / 2);
+    n = ceil((L + 2 * P) / P * fn);
+    prof = [[r_min - 0.05, -w_b / 2], [r_maj, -w_c / 2], [r_maj, w_c / 2], [r_min - 0.05, w_b / 2]];
+    pts = [for (i = [0 : n]) let (th = i * 360 / fn, dz = -P + i * P / fn)
+               for (q = prof) [q[0] * cos(th), q[0] * sin(th), q[1] + dz]];
+    faces = concat(
+        [[3, 2, 1, 0]],
+        // boki helisy nie są płaskie — każdy czworokąt jako dwa trójkąty (CGAL wymaga płaskich ścian)
+        [for (i = [0 : n - 1]) for (j = [0 : 3]) each [
+            [i * 4 + j, i * 4 + (j + 1) % 4, (i + 1) * 4 + (j + 1) % 4],
+            [i * 4 + j, (i + 1) * 4 + (j + 1) % 4, (i + 1) * 4 + j]]],
+        [[n * 4, n * 4 + 1, n * 4 + 2, n * 4 + 3]]);
+    union() {
+        intersection() {
+            polyhedron(points = pts, faces = faces, convexity = 10);
+            translate([0, 0, -1]) cylinder(r = r_maj + 1, h = L + 1);
+        }
+        translate([0, 0, -1]) cylinder(r = r_min, h = L + 1, $fn = 48);
+        // fazowanie wejścia 45°
+        translate([0, 0, -eps]) cylinder(r1 = r_maj + ch, r2 = r_min - 0.01, h = r_maj + ch - r_min, $fn = 48);
+    }
+}
+
+// Gniazdo szybkozłączki: gwint, podcięcie 1 mm, przelot Ø dc do poziomu portów.
+// Lokalnie: czoło w z = 0, w głąb korpusu ku +Z.
+module port_socket(depth_to_port) {
+    thread_cutter(th_D, th_P, th_len, th_D1, port_bspp == 1 ? 55 : 60, th_clear, th_chamfer);
+    translate([0, 0, th_len - eps]) cylinder(r = th_D1 / 2 + th_clear, h = 1.0, $fn = 48);
+    translate([0, 0, th_len]) cylinder(d = dc, h = depth_to_port - th_len, $fn = 32);
+}
+
+// ------------------------------------------------------------ pokrywa tylna z zaworem
+// Ścieżka kanału A (kąt portu aP) albo B: z żeberka promieniowo do r_m, łukiem do kąta wejścia
+// w otwór suwaka (aV), promieniowo do otworu. r_m: między suwakiem a śrubami, jeśli się zmieści,
+// inaczej na zewnątrz okręgu śrub (obrys pokrywy rośnie).
+r_m_in = vR + dc / 2 + 1.0;
+r_m = (r_m_in + dc / 2 + 1.0 <= R_b - bolt_hole / 2) ? r_m_in : R_b + bolt_hole / 2 + 1.0 + dc / 2;
+function ab_path(aP, aV) =
+    let (n = max(1, ceil(abs(aV - aP) / 12)))
+    concat([[R_c * cos(aP), R_c * sin(aP), z_p]],
+           [for (k = [0 : n]) let (a = aP + (aV - aP) * k / n) [r_m * cos(a), r_m * sin(a), z_p]],
+           [[(vR - 1) * cos(aV), (vR - 1) * sin(aV), z_p]]);
+valve_ang = [90, 180, 0];            // P, A, B — kąty silnika wejść do otworu suwaka
+
+module cover_valve2d() {
+    hull() {
+        flange2d();
+        circle(r = v_body_r);
+        for (a = [port_angles[0], port_angles[1]]) rotate(a) translate([R_c, 0]) circle(r = r_lug);
+        translate([0, y_f]) circle(r = port_boss_r);
+        if (r_m > r_m_in) circle(r = r_m + dc / 2 + 2.0);
+    }
+}
+
+module cover_rear_valve() {
+    difference() {
+        union() {
+            translate([0, 0, z0]) linear_extrude(z_back - z0) cover_valve2d();
+            translate([0, 0, L_ch]) cylinder(d = spigot_d, h = l_sp + eps);
+        }
+        spigot_groove(L_ch + l_sp / 2);
+        bolt_holes(z_back - L_ch + 2, L_ch - 1);
+        translate([rotor_pos[0], rotor_pos[1], L_ch - eps]) cylinder(d = bearing_seat, h = bearing_recess + bearing_B + eps);
+        // otwór suwaka od tyłu, dno stożkowe 45°
+        translate([0, 0, zv0 - 0.5]) cylinder(d = v_bore, h = z_back - zv0 + 1.5, $fn = 96);
+        translate([0, 0, zv0 - 0.5 - v_bore / 2]) cylinder(r1 = 0, r2 = v_bore / 2, h = v_bore / 2 + eps, $fn = 96);
+        // kanały A/B: rowek O-ringu czołowego na przylgi, kanał osiowy, kanał łezkowy do suwaka
+        for (k = [0, 1]) {
+            a = port_angles[k];
+            rotate(a) translate([R_c, 0, z0 - eps]) difference() {
+                cylinder(d = f_or_od, h = f_or_h + eps, $fn = 48);
+                translate([0, 0, -1]) cylinder(d = f_or_od - 2 * f_or_w, h = f_or_h + 2, $fn = 48);
+            }
+            rotate(a) translate([R_c, 0, z0 - 1]) cylinder(d = dc, h = z_p - z0 + 1, $fn = 32);
+            td_path(ab_path(a, valve_ang[k + 1]), dc);
+        }
+        // zasilanie P: gniazdo szybkozłączki od tyłu, kanał łezkowy do suwaka
+        translate([0, y_f, z_back]) rotate([180, 0, 0]) port_socket(z_back - z_p);
+        td_rod([0, y_f, z_p], [0, vR - 1, z_p], dc);
+        // kołek ustalający suwak: ślepy otwór ‖ Y przy x = +R_v, wchodzi od góry
+        x0 = sqrt(max(0, v_body_r * v_body_r - vR * vR));
+        td_rod([vR, x0 - v_pin_len - 0.3, z_ret], [vR, 200, z_ret], v_pin_d + 0.2);
+        // zatrzask: wgłębienia stożkowe 45° pod wypust (STOP, PRAWO, LEWO)
+        for (ph = [-v_turn, 0, v_turn]) rotate(270 + ph) translate([r_det, 0, z_back - 0.9])
+            cylinder(r1 = 0, r2 = 0.9 + eps, h = 0.9 + eps, $fn = 24);
+        // ogranicznik: łukowy rowek ±45° pod kołek tarczy
+        translate([0, 0, z_back - 1.5]) linear_extrude(1.5 + eps)
+            arc2d(r_stop, 3.0, 90 - v_turn - asin(1.2 / r_stop) - 1, 90 + v_turn + asin(1.2 / r_stop) + 1);
+        // znacznik położenia (trójkąt) na osi szybkozłączki
+        translate([0, k_r + 1.0, z_back - 0.5]) linear_extrude(0.5 + eps) polygon([[-1.2, 2.2], [1.2, 2.2], [0, 0]]);
+        marker(z_back, up = true);
+    }
+}
+
+module arc2d(r, w, a0, a1) {
+    intersection() {
+        difference() { circle(r = r + w / 2); circle(r = r - w / 2); }
+        polygon(concat([[0, 0]], [for (k = [0 : 16]) let (a = a0 + (a1 - a0) * k / 16) 3 * r * [cos(a), sin(a)]]));
+    }
+}
+
+// ------------------------------------------------------------ suwak z pokrętłem (jedna część)
+// Położenie φ = 0 (STOP). Drukowany pokrętłem na stole (do góry = −Z): strop kieszeni i otwory
+// wydechu mają fazę/łezkę ku −Z. Rowki O-ringów mają strop 90° o głębokości 0.9·CS (krótki zwis).
+z_k0 = z_back + g_k;                 // spód tarczy
+z_top = z_k0 + t_k;                  // wierzch tarczy (na stole przy druku)
+t_tongue = 1.6;                      // grubość języczka zatrzasku
+module pocket_profile() {   // przekrój (r, z) kieszeni; strop ku −Z sfazowany 45°
+    t = v_pocket_t;
+    polygon([[vR - t, zv0 + u_pk0 + t], [vR - t, zv0 + u_pk1], [vR + 1, zv0 + u_pk1], [vR + 1, zv0 + u_pk0 - 1], [vR, zv0 + u_pk0]]);
+}
+module valve_spool() {
+    union() {
+        difference() {
+            union() {
+                translate([0, 0, zv0]) cylinder(d = v_spool, h = z_k0 - zv0 + eps, $fn = 96);
+                translate([0, 0, z_k0]) linear_extrude(t_k) {
+                    circle(r = k_r, $fn = 96);
+                    hull() { circle(r = 4.5); rotate(270) translate([L_lev - 4.5, 0]) circle(r = 4.5); }
+                }
+            }
+            // rowki O-ringów (głębokość od otworu korpusu)
+            for (u = [u_g1, u_g2]) translate([0, 0, zv0 + u - v_or_w / 2]) difference() {
+                cylinder(d = v_D + 2, h = v_or_w, $fn = 96);
+                translate([0, 0, -1]) cylinder(d = v_D - 2 * v_or_h, h = v_or_w + 2, $fn = 96);
+            }
+            // kieszeń P→A/B: kąty zaworu −(45° + w) … +(45° + w) wokół P (kąt silnika 90°)
+            rotate(90 - v_turn - v_w - 2) rotate_extrude(angle = 2 * (v_turn + v_w + 2), $fn = 96) pocket_profile();
+            // kanał wydechu w osi (wylot przez pokrętło), dno stożkowe 45°
+            translate([0, 0, z_p]) cylinder(d = v_exh_d, h = z_top - z_p + 1, $fn = 32);
+            translate([0, 0, z_p - v_exh_d / 2]) cylinder(r1 = 0, r2 = v_exh_d / 2, h = v_exh_d / 2 + eps, $fn = 32);
+            // otwory wydechowe: kąty zaworu ±90°, ±135° (silnika 180°, 0°, 225°, −45°)
+            for (a = [180, 0, 225, -45]) td_rod([0, 0, z_p], [(vR + 1) * cos(a), (vR + 1) * sin(a), z_p], dc);
+            // rowek kołka ustalającego
+            translate([0, 0, z_ret - (v_pin_d + 0.3) / 2]) difference() {
+                cylinder(d = v_D + 2, h = v_pin_d + 0.3, $fn = 96);
+                translate([0, 0, -1]) cylinder(r = vR - v_pin_d / 2 - 0.2, h = v_pin_d + 2.3, $fn = 96);
+            }
+            // języczek zatrzasku wzdłuż dźwigni (nasada od strony końca dźwigni): szczelina U
+            // przez dźwignię, języczek pocieniony od spodu do t_tongue (sprężynuje ~0.4 mm)
+            rotate(270) translate([0, 0, z_k0 - 1]) {
+                linear_extrude(t_k + 2) difference() {
+                    translate([r_det - 2.3, -2.3]) square([l_tongue + 2.3, 4.6]);
+                    translate([r_det - 1.5, -1.5]) square([l_tongue + 2.5, 3.0]);
+                }
+                translate([r_det - 1.5, -1.5, 0]) cube([l_tongue + 1.5, 3.0, 1 + t_k - t_tongue]);
+            }
+            // oznaczenia położeń na wierzchu tarczy (pod znacznikiem na pokrywie przy kącie 90°)
+            for (m = [[v_turn, "P"], [0, "0"], [-v_turn, "L"]])
+                rotate(90 - m[0]) translate([k_r - 2.6, 0, z_top - 0.5]) rotate(-90)
+                    linear_extrude(1) text(m[1], size = 2.6, halign = "center", valign = "center");
+        }
+        // wypust zatrzasku: w stanie swobodnym 0.4 mm poniżej czoła pokrywy (napięcie wstępne)
+        rotate(270) translate([r_det, 0, 0]) hull() {
+            translate([0, 0, z_k0 + t_k - t_tongue - eps]) cylinder(d = 2.4, h = eps, $fn = 24);
+            translate([0, 0, z_back - 0.4 + 1.2]) cylinder(d = 2.4, h = eps, $fn = 24);
+            translate([0, 0, z_back - 0.4]) cylinder(d = 0.01, h = eps);
+        }
+        // kołek ogranicznika w łukowym rowku pokrywy
+        translate([0, r_stop, z_back - 1.2]) cylinder(d = 2.4, h = z_k0 - z_back + 1.2 + eps, $fn = 24);
+    }
+}
+
 module cover_rear() {
+  if (valve_on) cover_rear_valve();
+  else
     difference() {
         union() {
             translate([0, 0, L_ch + l_sp]) linear_extrude(T_r - l_sp) flange2d();
@@ -405,6 +675,19 @@ module purchased_parts() {
             translate([each planet_xy(s, k), z_car_bot(s)])
                 cylinder(d = planet_pin_d[s], h = t_car(s) + gb_ax + gb_w[s]);
     }
+    if (valve_on) {
+        // szybkozłączka (uproszczona: sześciokąt + tulejka), O-ringi suwaka i czołowe, kołek
+        color("silver") translate([0, y_f, z_back]) {
+            translate([0, 0, -th_len]) cylinder(d = th_D, h = th_len, $fn = 32);
+            cylinder(d = port_body_d * 0.9, h = th_D * 0.6, $fn = 6);
+            translate([0, 0, th_D * 0.6]) cylinder(d = port_body_d * 0.85, h = th_D, $fn = 32);
+        }
+        color("black") for (u = [u_g1, u_g2]) translate([0, 0, zv0 + u]) torus(v_D / 2 - v_or_h + v_or_cs / 2, v_or_cs / 2);
+        color("black") for (k = [0, 1]) rotate(port_angles[k]) translate([R_c, 0, z0 + f_or_h - f_or_cs / 2])
+            torus(f_or_od / 2 - f_or_cs / 2, f_or_cs / 2);
+        color("silver") translate([vR, sqrt(max(0, v_body_r * v_body_r - vR * vR)) - v_pin_len, z_ret])
+            rotate([-90, 0, 0]) cylinder(d = v_pin_d, h = v_pin_len, $fn = 16);
+    }
     color("dimgray") for (a = bolt_angles) rotate(a) translate([R_b, 0, -T_f - gb_len - bolt_d]) {
         cylinder(d = bolt_d, h = bolt_len + bolt_d);
         cylinder(d = bolt_head, h = bolt_d);
@@ -530,6 +813,7 @@ module asm(name) {
     else if (cs >= 0) translate(rotor_pos) carrier(cs);
     else if (name == "gear_cover") gear_cover();
     else if (name == "output_shaft") translate(rotor_pos) output_shaft();
+    else if (name == "valve_spool") valve_spool();
 }
 
 // Transformacja „montaż → druk”: [lustro Z (0/1), tx, ty, tz];  druk = T + M·montaż.
@@ -547,6 +831,7 @@ function xf(name) =
     cs >= 0                ? [1, -rotor_pos[0], -rotor_pos[1], z_car_top(cs)] :
     name == "gear_cover"   ? [0, 0, 0, -z_cov_bot] :
     name == "output_shaft" ? [0, -rotor_pos[0], -rotor_pos[1], -out_z0] :
+    name == "valve_spool"  ? [1, 0, 0, z_top] :      // pokrętłem na stole
     [0, 0, 0, 0];
 
 module print_part(name) {
@@ -555,7 +840,7 @@ module print_part(name) {
         if (t[0] == 1) mirror([0, 0, 1]) asm(name); else asm(name);
 }
 
-motor_parts = ["stator", "rotor", "cover_front", "cover_rear", "shaft"];
+motor_parts = concat(["stator", "rotor", "cover_front", "cover_rear", "shaft"], valve_on ? ["valve_spool"] : []);
 gear_parts = has_gearbox == 1
     ? concat(["sun_gear"], [for (s = [1 : g_n]) str("ring_gear_", s)], [for (s = [1 : g_n]) str("carrier_", s)],
              ["gear_cover", "output_shaft"])
@@ -570,6 +855,7 @@ module assembly(angle = 0) {
     color("DarkOrange") translate(rotor_pos) rotate(angle) rotor_with_hub();
     color("Gold") vanes_in_place(angle);
     color("LightGray") translate(rotor_pos) rotate(angle) shaft();
+    if (valve_on) color("Firebrick") valve_spool();
     if (has_gearbox == 1) {
         color("SlateGray", 0.6) for (s = [0 : g_last]) ring_housing(s);
         color("Gainsboro") gear_cover();

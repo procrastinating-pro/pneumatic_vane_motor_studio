@@ -55,6 +55,10 @@ pub enum DiagCode {
     ORingStretchOutOfRange,
     ShaftSealSpeed,
     ShaftSealNotFound,
+    // Zawór i szybkozłączka [ZAŁ.]
+    PortVelocityHigh,
+    ValveNeedsReversible,
+    ValveNotFound,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

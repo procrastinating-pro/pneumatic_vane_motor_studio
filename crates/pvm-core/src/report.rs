@@ -100,6 +100,40 @@ pub fn bom(r: &DesignReport) -> Vec<BomItem> {
             source: "D27",
         });
     }
+    if let Some(vd) = &r.valve {
+        let t = &vd.port;
+        v.push(BomItem {
+            position: "Szybkozłączka zasilania".into(),
+            spec: format!(
+                "wtykowa prosta {} (gwint walcowy, uszczelka czołowa) — wąż Ø{:.0} mm, przelot ≥ Ø{:.1} mm",
+                t.size.label(),
+                t.tube_od * 1e3,
+                t.bore * 1e3
+            ),
+            qty: 1,
+            source: "[ZAŁ.] zawór: v_port ≤ 25 m/s",
+        });
+        let o = &vd.spool_oring;
+        v.push(BomItem {
+            position: "O-ring suwaka zaworu".into(),
+            spec: format!("{:.0} × {:.1} mm NBR 70 (rowek dynamiczny, naciąg {:.1} %)", o.id * 1e3, o.cs * 1e3, o.stretch * 100.0),
+            qty: o.qty,
+            source: "[ZAŁ.] zawór, rowek jak D27",
+        });
+        let f = &vd.face_oring;
+        v.push(BomItem {
+            position: "O-ring czołowy kanałów A/B".into(),
+            spec: format!("{:.0} × {:.1} mm NBR 70 (styk stator–pokrywa)", f.id * 1e3, f.cs * 1e3),
+            qty: f.qty,
+            source: "[ZAŁ.] zawór, rowek jak D25",
+        });
+        v.push(BomItem {
+            position: "Kołek ustalający suwak".into(),
+            spec: format!("Ø{:.0} × {:.0} mm, stal (kołek walcowy ISO 8734)", vd.pin_d * 1e3, vd.pin_len * 1e3),
+            qty: 1,
+            source: "[ZAŁ.] zawór",
+        });
+    }
     v.push(BomItem {
         position: "Sprężynki pod łopatki".into(),
         spec: "drut nierdzewny Ø0.25–0.30 mm, D_spr 1.5–2.0 mm".into(),
@@ -337,6 +371,21 @@ pub fn markdown(r: &DesignReport) -> String {
         if let Some(gr) = train.stages.first() {
             m.kv(&[("Piasta koła słonecznego (1. stopień)", mm(gr.sun_hub_wall), "D15")]);
         }
+    }
+
+    if let Some(vd) = &r.valve {
+        let t = &vd.port;
+        m.h(2, "Zawór LEWO–STOP–PRAWO i gniazdo szybkozłączki [ZAŁ.]");
+        m.kv(&[
+            ("Gniazdo", format!("{} ({}){}", t.size.label(), if t.form == crate::parts::valve::ThreadForm::Bspp { "BSPP 55°" } else { "metryczny 60°" }, if vd.auto { ", dobór AUTO" } else { ", wymuszone" }), "v_port ≤ 25 m/s"),
+            ("Q_air przy n_opt (FAD / rzeczywiste)", format!("{:.1} l/min / {:.3} l/s", vd.q_max_fad * 6e4, vd.q_max_actual * 1e3), "wzory 6, 18"),
+            ("Prędkość w przelocie", format!("{:.1} m/s (przelot Ø{:.1} mm)", vd.v_port, t.bore * 1e3), "Q_rzecz / (π·d²/4)"),
+            ("Gwint D × P, D₁, długość", format!("{} × {} , {}, {}", mm(t.d_major), mm(t.pitch), mm(vd.thread_minor), mm(t.depth)), "ISO 261 / ISO 228-1"),
+            ("Luz gwintu / faza 45° / ścianka bossu", format!("{} / {} / {}", mm(vd.thread_clearance), mm(vd.chamfer), mm(vd.boss_wall)), "druk 3D"),
+            ("Kanały zaworu, suwak", format!("Ø{:.1} mm, suwak Ø{:.2} mm, port ±{:.1}°", vd.channel_d * 1e3, vd.spool_d * 1e3, vd.port_half_angle_deg), "pole ≥ przelot"),
+            ("Kieszeń P→A/B", format!("{} × {} (pole {:.1} mm² ≥ {:.1} mm²)", mm(vd.pocket_h), mm(vd.pocket_depth), vd.pocket_area * 1e6, std::f64::consts::PI * vd.channel_d.powi(2) / 4.0 * 1e6), ""),
+            ("O-ringi suwaka / czołowe", format!("2 × {:.0}×{:.1} / 2 × {:.0}×{:.1} mm", vd.spool_oring.id * 1e3, vd.spool_oring.cs * 1e3, vd.face_oring.id * 1e3, vd.face_oring.cs * 1e3), ""),
+        ]);
     }
 
     m.h(2, "Części");

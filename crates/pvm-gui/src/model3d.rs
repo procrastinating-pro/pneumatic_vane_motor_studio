@@ -96,7 +96,7 @@ fn group_of(name: &str) -> Group {
     match name {
         "stator" => Group::Housing,
         n if n.starts_with("ring_gear") => Group::Housing,
-        "cover_front" | "cover_rear" | "gear_cover" => Group::Covers,
+        "cover_front" | "cover_rear" | "gear_cover" | "valve_spool" => Group::Covers,
         "rotor" | "vanes_asm" => Group::Rotor,
         "shaft" | "output_shaft" => Group::Shafts,
         "sun_gear" | "planets_asm" => Group::Gears,

@@ -15,7 +15,16 @@ ROOT="$(dirname "$HERE")"
 OUT="$HERE/build/$NAME"
 mkdir -p "$OUT/stl"
 
-command -v openscad >/dev/null || { echo "Brak openscad w PATH" >&2; exit 1; }
+# OpenSCAD: preferowany openscad-nightly (backend Manifold — gwint zaworu i kanały renderują się
+# w ułamku sekundy), w razie braku zwykły openscad (CGAL — z zaworem kilka minut na pokrywę).
+# Wymuszenie: OPENSCAD=/ścieżka/do/openscad cad/build.sh …
+if [[ -z "${OPENSCAD:-}" ]]; then
+  if command -v openscad-nightly >/dev/null; then OPENSCAD=openscad-nightly
+  elif command -v openscad >/dev/null; then OPENSCAD=openscad
+  else echo "Brak openscad ani openscad-nightly w PATH" >&2; exit 1
+  fi
+fi
+echo ">> OpenSCAD: $OPENSCAD"
 
 echo ">> Obliczenia pvm-core → $OUT/params.scad"
 cargo run -q --release --manifest-path "$ROOT/Cargo.toml" -p pvm-cad -- "$PRESET" "$OUT/params.scad"
@@ -35,9 +44,13 @@ if [[ "${G_N:-0}" -gt 0 ]]; then
   for ((k = 1; k <= G_N; k++)); do PARTS+=("ring_gear_$k" "carrier_$k" "planets_$k"); done
   PARTS+=(gear_cover output_shaft)
 fi
+# [ZAŁ.] zawór rewersyjny: suwak z pokrętłem (pokrywa tylna ma wtedy korpus zaworu)
+if [[ "$(sed -n 's/^has_valve = \([0-9]*\);.*/\1/p' "$OUT/params.scad")" == "1" ]]; then
+  PARTS+=(valve_spool)
+fi
 for p in "${PARTS[@]}"; do
   echo ">> stl/$p.stl"
-  openscad -q -D "part=\"$p\"" -o "$OUT/stl/$p.stl" "$OUT/motor.scad"
+  "$OPENSCAD" -q -D "part=\"$p\"" -o "$OUT/stl/$p.stl" "$OUT/motor.scad"
 done
 # Zamienniki części kupnych do próbnego montażu z samego druku (cad/README.md, założenie 18)
 mkdir -p "$OUT/stl/zamienniki"
@@ -56,17 +69,17 @@ if [[ "${G_N:-0}" -gt 0 ]]; then
 fi
 for p in "${SUB[@]}"; do
   echo ">> stl/zamienniki/$p.stl"
-  openscad -q -D "part=\"$p\"" -o "$OUT/stl/zamienniki/$p.stl" "$OUT/motor.scad"
+  "$OPENSCAD" -q -D "part=\"$p\"" -o "$OUT/stl/zamienniki/$p.stl" "$OUT/motor.scad"
 done
 # Części w położeniu montażowym (tylko do podglądu 3D)
 ASM=(vanes_asm purchased_asm)
 [[ "${G_N:-0}" -gt 0 ]] && ASM+=(planets_asm)
 for p in "${ASM[@]}"; do
   echo ">> asm/$p.stl"
-  openscad -q -D "part=\"$p\"" -o "$OUT/asm/$p.stl" "$OUT/motor.scad"
+  "$OPENSCAD" -q -D "part=\"$p\"" -o "$OUT/asm/$p.stl" "$OUT/motor.scad"
 done
 echo ">> raport + manifest położeń"
-openscad -D 'part="vane"' -o "$OUT/stl/vane.stl" "$OUT/motor.scad" 2>&1 | grep '^ECHO' \
+"$OPENSCAD" -D 'part="vane"' -o "$OUT/stl/vane.stl" "$OUT/motor.scad" 2>&1 | grep '^ECHO' \
   | sed 's/^ECHO: "//; s/"$//' > "$OUT/echo.txt"
 grep '^PLACE;' "$OUT/echo.txt" > "$OUT/asm/place.txt"
 grep -v '^PLACE;' "$OUT/echo.txt" | tee "$OUT/raport.txt"

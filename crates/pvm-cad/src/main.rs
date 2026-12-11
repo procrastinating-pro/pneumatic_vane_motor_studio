@@ -129,6 +129,44 @@ fn gearbox_params(o: &mut Out, r: &DesignReport, flank_offset: f64, seat_corr: f
     Ok(())
 }
 
+/// [ZAŁ.] Zawór LEWO–STOP–PRAWO i gniazdo szybkozłączki (pvm-core parts::valve).
+/// Bez zaworu wszystkie wymiary są zerami, żeby model nie odwoływał się do niezdefiniowanych nazw.
+fn valve_params(o: &mut Out, r: &DesignReport) {
+    use pvm_core::parts::valve::{ThreadForm, VALVE_TURN_DEG};
+    o.line("");
+    o.line("// --- [ZAŁ.] Zawór LEWO–STOP–PRAWO + gniazdo szybkozłączki (pvm-core parts::valve) ---");
+    let v = r.valve.as_ref();
+    o.int("has_valve", i64::from(v.is_some()), "1 = zawór w tylnej pokrywie (silnik dwukierunkowy)");
+    let f = |g: &dyn Fn(&pvm_core::parts::valve::ValveDesign) -> f64| v.map_or(0.0, |v| mm(g(v)));
+    o.text("port_name", v.map_or("", |v| v.port.size.label()), if v.is_some_and(|v| v.auto) { "dobór AUTO" } else { "wymuszony" });
+    o.int("port_bspp", i64::from(v.is_some_and(|v| v.port.form == ThreadForm::Bspp)), "1 = BSPP 55°, 0 = metryczny 60°");
+    o.num("th_D", f(&|v| v.port.d_major), "gwint: średnica nominalna D");
+    o.num("th_P", f(&|v| v.port.pitch), "gwint: skok P");
+    o.num("th_D1", f(&|v| v.thread_minor), "gwint wewnętrzny: D1");
+    o.num("th_len", f(&|v| v.port.depth), "długość gwintu w gnieździe");
+    o.num("th_clear", f(&|v| v.thread_clearance), "luz promieniowy gwintu drukowanego (suwak w GUI)");
+    o.num("th_chamfer", f(&|v| v.chamfer), "fazowanie wejścia 45°");
+    o.num("port_wall", f(&|v| v.boss_wall), "ścianka bossu wokół gwintu");
+    o.num("port_body_d", f(&|v| v.port.body_d), "obrys korpusu szybkozłączki");
+    o.num("v_dc", f(&|v| v.channel_d), "kanały zaworu = przelot szybkozłączki");
+    o.num("v_D", f(&|v| v.spool_d), "średnica suwaka (otwór nominalny)");
+    o.num("v_pocket_h", f(&|v| v.pocket_h), "kieszeń P→A/B: wysokość osiowa");
+    o.num("v_pocket_t", f(&|v| v.pocket_depth), "kieszeń P→A/B: głębokość");
+    o.num("v_exh_d", f(&|v| v.exhaust_d), "kanał wydechu w osi suwaka");
+    o.num("v_body_r", f(&|v| v.body_r), "promień korpusu zaworu");
+    o.num("v_turn", if v.is_some() { VALVE_TURN_DEG } else { 0.0 }, "obrót STOP → PRAWO/LEWO [°]");
+    o.num("v_or_id", f(&|v| v.spool_oring.id), "O-ring suwaka: ID");
+    o.num("v_or_cs", f(&|v| v.spool_oring.cs), "O-ring suwaka: CS");
+    o.num("v_or_h", f(&|v| v.spool_oring.groove.depth), "rowek suwaka: głębokość (od otworu)");
+    o.num("v_or_w", f(&|v| v.spool_oring.groove.width), "rowek suwaka: szerokość");
+    o.num("f_or_id", f(&|v| v.face_oring.id), "O-ring czołowy A/B: ID");
+    o.num("f_or_cs", f(&|v| v.face_oring.cs), "O-ring czołowy A/B: CS");
+    o.num("f_or_h", f(&|v| v.face_oring.groove.depth), "rowek czołowy: głębokość");
+    o.num("f_or_w", f(&|v| v.face_oring.groove.width), "rowek czołowy: szerokość");
+    o.num("v_pin_d", f(&|v| v.pin_d), "kołek ustalający suwak: Ø");
+    o.num("v_pin_len", f(&|v| v.pin_len), "kołek ustalający suwak: długość");
+}
+
 impl Out {
     fn num(&mut self, name: &str, v: f64, comment: &str) {
         let _ = writeln!(self.0, "{name} = {v:.4}; // {comment}");
@@ -235,6 +273,7 @@ fn params(r: &DesignReport) -> Result<String, String> {
     o.line("");
     o.line("// --- Części drukowane do próbnego montażu ---");
     o.num("pb_gap", mm(r.input.print.bearing_gap), "łożysko drukowane: łączny luz wałeczek–bieżnie (suwak w GUI)");
+    valve_params(&mut o, r);
     gearbox_params(&mut o, r, d.gear_flank_offset, d.bearing_seat_cad.map_or(0.0, |s| s - b.outer_d))?;
     o.line("");
     o.int("size_class", match r.size_class {

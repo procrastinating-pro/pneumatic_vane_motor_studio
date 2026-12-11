@@ -115,6 +115,29 @@ pub fn show(ui: &mut Ui, app: &mut PvmApp) {
         });
         ui.weak(format!("Gabaryt gniazda: D ≤ {}", fmt::mm(0.58 * r.geometry.d_ext)));
 
+        if let Some(v) = &r.valve {
+            section(ui, "Zawór LEWO–STOP–PRAWO i gniazdo szybkozłączki [ZAŁ.]");
+            Grid::new("valve").num_columns(3).striped(true).show(ui, |ui| {
+                let t = &v.port;
+                let form = if t.form == pvm_core::parts::valve::ThreadForm::Bspp { "BSPP 55°" } else { "metryczny 60°" };
+                kv(ui, "Gniazdo", format!("{} {}{}", t.size.label(), form, if v.auto { " (AUTO)" } else { " (wymuszone)" }), "najmniejsze z v ≤ 25 m/s");
+                kv(ui, "Pobór przy n_opt", format!("{:.1} l/min FAD · {:.3} l/s rzeczywiste", v.q_max_fad * 6e4, v.q_max_actual * 1e3), "wzory 6, 18: Q/Π");
+                let st = if v.v_port > pvm_core::parts::valve::V_PORT_MAX {
+                    State::Bad
+                } else if v.v_port > pvm_core::parts::valve::V_PORT_DESIGN {
+                    State::Warn
+                } else {
+                    State::Ok
+                };
+                kv_state(ui, "Prędkość w przelocie", format!("{:.1} m/s (Ø{:.1} mm)", v.v_port, t.bore * 1e3), st, "≤ 25 m/s, > 30 dławi");
+                kv(ui, "Gwint D × P / D₁ / długość", format!("{} × {} / {} / {}", fmt::mm(t.d_major), fmt::mm(t.pitch), fmt::mm(v.thread_minor), fmt::mm(t.depth)), "ISO 261 / ISO 228-1");
+                kv(ui, "Luz / faza 45° / ścianka bossu", format!("{} / {} / {}", fmt::mm(v.thread_clearance), fmt::mm(v.chamfer), fmt::mm(v.boss_wall)), "druk 3D");
+                kv(ui, "Suwak / kanały", format!("Ø{:.2} / Ø{:.1} mm, port ±{:.1}°", v.spool_d * 1e3, v.channel_d * 1e3, v.port_half_angle_deg), "pole kanałów ≥ przelot");
+                kv(ui, "Kieszeń P→A/B", format!("{} × {} ({:.1} mm²)", fmt::mm(v.pocket_h), fmt::mm(v.pocket_depth), v.pocket_area * 1e6), "strop sfazowany 45°");
+                kv(ui, "O-ringi suwaka / czołowe", format!("2 × {:.0}×{:.1} / 2 × {:.0}×{:.1} mm", v.spool_oring.id * 1e3, v.spool_oring.cs * 1e3, v.face_oring.id * 1e3, v.face_oring.cs * 1e3), "naciąg suwaka 4 %");
+            });
+        }
+
         section(ui, "BOM — części znormalizowane");
         Grid::new("bom").num_columns(4).striped(true).show(ui, |ui| {
             for h in ["Pozycja", "Specyfikacja", "Ilość", "Źródło"] {
