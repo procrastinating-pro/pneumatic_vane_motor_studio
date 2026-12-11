@@ -106,7 +106,6 @@ w komentarzu przy implementacji. Założenia konstrukcyjne modelu 3D są w `cad/
 pneumatyczny_silnik_lopatkowy/
 ├─ Cargo.toml              # [workspace]
 ├─ run.sh                  # GUI | stl | raport | przekladnia | test
-├─ kopiuj.sh               # kopia projektu bez plików z .gitignore (opcjonalnie .zip)
 ├─ data/Dane.md            # treść zwiad.pdf + rozstrzygnięcia luk i sprzeczności
 ├─ zrzuty/                 # zrzuty ekranu GUI użyte w README
 ├─ cad/                    # model OpenSCAD: pvm_motor.scad, build.sh, README (założenia [ZAŁ.])
@@ -164,14 +163,6 @@ To samo krócej przez `run.sh` (`./run.sh help` pokazuje listę):
 ./run.sh raport heavy            # raport Markdown na ekran
 ./run.sh przekladnia standard 20 cad/projects/i20.json   # dobór stopni dla i = 20, zapis projektu
 ./run.sh test                    # cargo test --workspace
-```
-
-Kopia projektu bez `target/`, `cad/build/`, `eksport/` i innych plików z `.gitignore`
-(nowe, niezacommitowane pliki też są kopiowane):
-
-```bash
-./kopiuj.sh ~/kopia_pvm          # kopia do folderu
-./kopiuj.sh ~/kopia_pvm --zip    # kopia + archiwum ~/kopia_pvm.zip
 ```
 
 ---
