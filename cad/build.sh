@@ -54,7 +54,7 @@ for p in "${PARTS[@]}"; do
 done
 # Zamienniki części kupnych do próbnego montażu z samego druku (cad/README.md, założenie 18)
 mkdir -p "$OUT/stl/zamienniki"
-SUB=(snap_pins print_bearings_motor)
+SUB=(snap_pins print_bearings_motor print_seals)
 if [[ "${G_N:-0}" -gt 0 ]]; then
   SUB+=(print_bearings_output)
   # k-ty element listy z params.scad, np. arr g_d_fp 2 → druga wartość z „g_d_fp = [a, b];”

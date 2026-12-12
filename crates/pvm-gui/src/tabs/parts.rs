@@ -130,7 +130,7 @@ pub fn show(ui: &mut Ui, app: &mut PvmApp) {
                     State::Ok
                 };
                 kv_state(ui, "Prędkość w przelocie", format!("{:.1} m/s (Ø{:.1} mm)", v.v_port, t.bore * 1e3), st, "≤ 25 m/s, > 30 dławi");
-                kv(ui, "Gwint D × P / D₁ / długość", format!("{} × {} / {} / {}", fmt::mm(t.d_major), fmt::mm(t.pitch), fmt::mm(v.thread_minor), fmt::mm(t.depth)), "ISO 261 / ISO 228-1");
+                kv(ui, "Gwint D × P / D₁ / długość / kierunek", format!("{} × {} / {} / {} / {}", fmt::mm(t.d_major), fmt::mm(t.pitch), fmt::mm(v.thread_minor), fmt::mm(t.depth), v.thread_hand.label()), "ISO 261 / ISO 228-1");
                 kv(ui, "Luz / faza 45° / ścianka bossu", format!("{} / {} / {}", fmt::mm(v.thread_clearance), fmt::mm(v.chamfer), fmt::mm(v.boss_wall)), "druk 3D");
                 kv(ui, "Suwak / kanały", format!("Ø{:.2} / Ø{:.1} mm, port ±{:.1}°", v.spool_d * 1e3, v.channel_d * 1e3, v.port_half_angle_deg), "pole kanałów ≥ przelot");
                 kv(ui, "Kieszeń P→A/B", format!("{} × {} ({:.1} mm²)", fmt::mm(v.pocket_h), fmt::mm(v.pocket_depth), v.pocket_area * 1e6), "strop sfazowany 45°");

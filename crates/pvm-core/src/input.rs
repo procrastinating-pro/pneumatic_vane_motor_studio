@@ -168,6 +168,23 @@ pub enum PortSize {
     G1_2,
 }
 
+/// [ZAŁ.] Kierunek gwintu gniazda szybkozłączki (typowe złączki: prawy).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum ThreadHand {
+    #[default]
+    Right,
+    Left,
+}
+
+impl ThreadHand {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Right => "prawy (RH)",
+            Self::Left => "lewy (LH)",
+        }
+    }
+}
+
 /// Domyślny luz promieniowy gwintu drukowanego [m].
 pub const THREAD_CLEARANCE_DEFAULT: f64 = 0.25e-3;
 
@@ -178,11 +195,14 @@ pub struct ValveInput {
     pub port: PortSize,
     /// Luz promieniowy gwintu drukowanego pod szybkozłączkę [m].
     pub thread_clearance: f64,
+    /// Kierunek gwintu gniazda; starsze pliki projektu → prawy.
+    #[serde(default)]
+    pub thread_hand: ThreadHand,
 }
 
 impl Default for ValveInput {
     fn default() -> Self {
-        Self { enabled: false, port: PortSize::Auto, thread_clearance: THREAD_CLEARANCE_DEFAULT }
+        Self { enabled: false, port: PortSize::Auto, thread_clearance: THREAD_CLEARANCE_DEFAULT, thread_hand: ThreadHand::Right }
     }
 }
 

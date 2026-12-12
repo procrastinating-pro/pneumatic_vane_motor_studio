@@ -163,7 +163,7 @@ if (valve_on) {
     d_bolt_ab = min([for (k = [0, 1]) for (b = bolt_angles)
         norm([R_c * cos(port_angles[k]) - R_b * cos(b), R_c * sin(port_angles[k]) - R_b * sin(b)])]) - f_or_od / 2 - bolt_hole / 2;
     echo(str("Zawór LEWO–STOP–PRAWO: gniazdo ", port_name, " (", port_bspp == 1 ? "BSPP 55°" : "metryczny 60°",
-             ", D ", th_D, " × P ", th_P, ", D1 ", th_D1, ", długość ", th_len, " mm, luz ", th_clear, ", faza ", th_chamfer,
+             ", D ", th_D, " × P ", th_P, ", D1 ", th_D1, ", długość ", th_len, " mm, gwint ", (!is_undef(th_lh) && th_lh == 1) ? "LEWY" : "prawy", ", luz ", th_clear, ", faza ", th_chamfer,
              ", ścianka bossu ", port_wall, " mm)"));
     echo(str("  Suwak Ø", v_D, " mm (otwór ", v_bore, ", suwak ", v_spool, "), kanały Ø", dc, " mm, port ±", v_w,
              "°, kieszeń ", v_pocket_h, " × ", v_pocket_t, " mm, O-ringi 2 × ", v_or_id, "×", v_or_cs,
@@ -281,41 +281,45 @@ module td_rod(p1, p2, d, up = false) { hull() { translate(p1) td_blob(d, up); tr
 module td_path(pts, d, up = false) { for (k = [0 : len(pts) - 2]) td_rod(pts[k], pts[k + 1], d, up); }
 
 // Wypełnienie gwintu zewnętrznego (śruby) powiększone o luz `clr` — odjęte od korpusu daje gwint
-// wewnętrzny. Oś +Z od 0 (czoło) do L, prawozwojny. Zarys trapezowy: kąt `ang`, wierzchołek P/8
+// wewnętrzny. Oś +Z od 0 (czoło) do L, prawozwojny (lh = true → lewozwojny). Zarys trapezowy: kąt `ang`, wierzchołek P/8
 // (metryczny) albo 0.1·P (Whitworth), stopa pod D1. Fazowanie 45° na wejściu.
-module thread_cutter(D, P, L, D1, ang, clr, ch) {
-    fn = 40;
-    r_min = D1 / 2 + clr;
-    r_maj = D / 2 + clr;
-    h = r_maj - r_min + 0.05;
-    w_c = (ang > 57.5 ? 0.125 : 0.1) * P;
-    w_b = w_c + 2 * h * tan(ang / 2);
-    n = ceil((L + 2 * P) / P * fn);
-    prof = [[r_min - 0.05, -w_b / 2], [r_maj, -w_c / 2], [r_maj, w_c / 2], [r_min - 0.05, w_b / 2]];
-    pts = [for (i = [0 : n]) let (th = i * 360 / fn, dz = -P + i * P / fn)
-               for (q = prof) [q[0] * cos(th), q[0] * sin(th), q[1] + dz]];
-    faces = concat(
-        [[3, 2, 1, 0]],
-        // boki helisy nie są płaskie — każdy czworokąt jako dwa trójkąty (CGAL wymaga płaskich ścian)
-        [for (i = [0 : n - 1]) for (j = [0 : 3]) each [
-            [i * 4 + j, i * 4 + (j + 1) % 4, (i + 1) * 4 + (j + 1) % 4],
-            [i * 4 + j, (i + 1) * 4 + (j + 1) % 4, (i + 1) * 4 + j]]],
-        [[n * 4, n * 4 + 1, n * 4 + 2, n * 4 + 3]]);
-    union() {
-        intersection() {
-            polyhedron(points = pts, faces = faces, convexity = 10);
-            translate([0, 0, -1]) cylinder(r = r_maj + 1, h = L + 1);
+module thread_cutter(D, P, L, D1, ang, clr, ch, lh = false) {
+    if (lh) mirror([1, 0, 0]) thread_cutter(D, P, L, D1, ang, clr, ch, false);
+    else {
+        fn = 40;
+        r_min = D1 / 2 + clr;
+        r_maj = D / 2 + clr;
+        h = r_maj - r_min + 0.05;
+        w_c = (ang > 57.5 ? 0.125 : 0.1) * P;
+        w_b = w_c + 2 * h * tan(ang / 2);
+        n = ceil((L + 2 * P) / P * fn);
+        prof = [[r_min - 0.05, -w_b / 2], [r_maj, -w_c / 2], [r_maj, w_c / 2], [r_min - 0.05, w_b / 2]];
+        pts = [for (i = [0 : n]) let (th = i * 360 / fn, dz = -P + i * P / fn)
+                   for (q = prof) [q[0] * cos(th), q[0] * sin(th), q[1] + dz]];
+        faces = concat(
+            [[3, 2, 1, 0]],
+            // boki helisy nie są płaskie — każdy czworokąt jako dwa trójkąty (CGAL wymaga płaskich ścian)
+            [for (i = [0 : n - 1]) for (j = [0 : 3]) each [
+                [i * 4 + j, i * 4 + (j + 1) % 4, (i + 1) * 4 + (j + 1) % 4],
+                [i * 4 + j, (i + 1) * 4 + (j + 1) % 4, (i + 1) * 4 + j]]],
+            [[n * 4, n * 4 + 1, n * 4 + 2, n * 4 + 3]]);
+        union() {
+            intersection() {
+                polyhedron(points = pts, faces = faces, convexity = 10);
+                translate([0, 0, -1]) cylinder(r = r_maj + 1, h = L + 1);
+            }
+            translate([0, 0, -1]) cylinder(r = r_min, h = L + 1, $fn = 48);
+            // fazowanie wejścia 45°
+            translate([0, 0, -eps]) cylinder(r1 = r_maj + ch, r2 = r_min - 0.01, h = r_maj + ch - r_min, $fn = 48);
         }
-        translate([0, 0, -1]) cylinder(r = r_min, h = L + 1, $fn = 48);
-        // fazowanie wejścia 45°
-        translate([0, 0, -eps]) cylinder(r1 = r_maj + ch, r2 = r_min - 0.01, h = r_maj + ch - r_min, $fn = 48);
     }
 }
 
 // Gniazdo szybkozłączki: gwint, podcięcie 1 mm, przelot Ø dc do poziomu portów.
 // Lokalnie: czoło w z = 0, w głąb korpusu ku +Z.
 module port_socket(depth_to_port) {
-    thread_cutter(th_D, th_P, th_len, th_D1, port_bspp == 1 ? 55 : 60, th_clear, th_chamfer);
+    thread_cutter(th_D, th_P, th_len, th_D1, port_bspp == 1 ? 55 : 60, th_clear, th_chamfer,
+                  lh = !is_undef(th_lh) && th_lh == 1);
     translate([0, 0, th_len - eps]) cylinder(r = th_D1 / 2 + th_clear, h = 1.0, $fn = 48);
     translate([0, 0, th_len]) cylinder(d = dc, h = depth_to_port - th_len, $fn = 32);
 }
@@ -804,6 +808,49 @@ for (b = concat([[bearing_name, d_shaft, bearing_D, bearing_B]],
                  ? str(" — UWAGA: luz ≥ ", pb_v(b[3]) / 2, " mm łącznie, wałeczki wypadną z rowka") : ""));
 echo(str("Kołki zatrzaskowe: ", len(bolt_angles), " × Ø", snap_d, " × ", snap_x0 + snap_lb, " mm (zamiast śrub M", bolt_d, ")"));
 
+// Uszczelki drukowane z TPU 85A zamiast O-ringów NBR/FKM i simmeringu.
+// O-ring → pierścień o przekroju kwadratowym CS × CS ze ściętymi narożami (0.2·CS): ten sam
+// zacisk co O-ring (rowki 0.78·CS / 0.90·CS), wypełnienie rowka ≈ 87 % (TPU jest prawie
+// nieściśliwy — przekrój okrągły w FDM i tak wychodzi kanciasty). Leży płasko, bez podpór.
+// Simmering → tuleja z wargą 45° skierowaną ku komorze (ciśnienie dociska wargę do wału),
+// wcisk w gniazdo +0.2 mm na średnicy, warga z wciskiem 0.5 mm na średnicy wału.
+ts_ch = 0.2;          // ścięcie naroży przekroju [·CS]
+ts_lip_t = 0.9;       // grubość wargi simmeringu [mm] (≈ 2 ścieżki dyszy 0.4)
+module printed_oring(id, cs) {
+    c = ts_ch * cs;
+    r0 = id / 2;
+    rotate_extrude($fn = max(64, round(PI * (id + cs) / 0.5))) polygon([
+        [r0 + c, 0], [r0 + cs - c, 0], [r0 + cs, c], [r0 + cs, cs - c],
+        [r0 + cs - c, cs], [r0 + c, cs], [r0, cs - c], [r0, c]]);
+}
+module printed_lip_seal(d, D, B) {
+    ro = D / 2 + 0.1;
+    rb = ro - max(1.2, 0.3 * (D - d) / 2);           // wewnętrzna ścianka korpusu
+    ri = d / 2 - 0.25;                               // krawędź wargi
+    zt = B - 0.3;
+    rotate_extrude($fn = 96) {
+        polygon([[rb, 0], [ro, 0], [ro, B], [rb, B]]);
+        polygon([[rb - ts_lip_t, 0], [rb + 0.01, 0], [rb + 0.01, 1.5 * ts_lip_t], [ri, zt], [ri, zt - 0.4]]);
+    }
+}
+// [ID, CS, ilość, opis]
+ts_rings = concat(
+    [[oring_id, oring_cs, 2, "O-ring pokrywy"]],
+    seal_kind == "ring" ? [[d_shaft, seal_cs, 1, "pierścień wału"]] : [],
+    valve_on ? [[v_or_id, v_or_cs, 2, "O-ring suwaka"], [f_or_id, f_or_cs, 2, "O-ring czołowy A/B"]] : []);
+ts_list = [for (r = ts_rings) for (k = [1 : r[2]]) [r[0], r[1]]];
+function ts_x(k) = k == 0 ? 0 : ts_x(k - 1) + ts_list[k - 1][0] + 2 * ts_list[k - 1][1] + plate_gap;
+module seals_plate() {
+    for (k = [0 : len(ts_list) - 1]) translate([ts_x(k) + ts_list[k][0] / 2 + ts_list[k][1], 0, 0])
+        printed_oring(ts_list[k][0], ts_list[k][1]);
+    if (seal_kind == "lip")
+        translate([ts_x(len(ts_list)) + seal_pocket_d / 2 + 0.1, 0, 0]) printed_lip_seal(d_shaft, seal_pocket_d, seal_pocket_w);
+}
+echo(str("Uszczelki z TPU 85A: ",
+         [for (r = ts_rings) str(r[2], " × ", r[3], " ", r[0], "×", r[1], " mm")],
+         seal_kind == "lip" ? str(" + simmering z wargą ", d_shaft, "×", seal_pocket_d, "×", seal_pocket_w, " mm") : "",
+         min([for (r = ts_rings) r[1]]) < 1.2 ? " — UWAGA: CS < 1.2 mm, drukuj dyszą 0.2 mm" : ""));
+
 // Numer stopnia z nazwy części „<prefiks><1…g_n>” (−1, gdy nie pasuje).
 function stage_of(name, prefix, s = 0) =
     s >= g_n ? -1 : name == str(prefix, s + 1) ? s : stage_of(name, prefix, s + 1);
@@ -825,28 +872,31 @@ module asm(name) {
     else if (name == "valve_spool") valve_spool();
 }
 
-// Transformacja „montaż → druk”: [lustro Z (0/1), tx, ty, tz];  druk = T + M·montaż.
+// Transformacja „montaż → druk”: [odwrócenie (0/2), tx, ty, tz];  druk = T + R·montaż.
+// 2 = obrót 180° wokół osi X (x, y, z) → (x, −y, −z) — NIE lustro, bo lustro zamieniłoby
+// gwint prawy na lewy i odbiło rozkład portów/kanałów. (1 = lustro Z w starych eksportach;
+// GUI odczytuje oba, więc stare katalogi cad/build/ wyświetlają się poprawnie.)
 // Jarzmo pośrednie drukowane odwrócone (słoneczne do góry), ostatnie — piastą w dół.
 function xf(name) =
     let (rs = stage_of(name, "ring_gear_"), cs = stage_of(name, "carrier_"))
     name == "stator"       ? [0, 0, 0, l_sp] :
     name == "rotor"        ? [0, -rotor_pos[0], -rotor_pos[1], -ax_clear / 2] :
     name == "cover_front"  ? [0, 0, 0, T_f] :
-    name == "cover_rear"   ? [1, 0, 0, L_ch + T_r] :
+    name == "cover_rear"   ? [2, 0, 0, L_ch + T_r] :
     name == "shaft"        ? [0, -rotor_pos[0], -rotor_pos[1], -shaft_z_front] :
     name == "sun_gear"     ? [0, -rotor_pos[0], -rotor_pos[1], -z_gear_bot(0)] :
-    rs >= 0                ? [1, 0, 0, z_seg_top(rs)] :
+    rs >= 0                ? [2, 0, 0, z_seg_top(rs)] :
     cs >= 0 && cs == g_last ? [0, -rotor_pos[0], -rotor_pos[1], -z_hous_bot] :
-    cs >= 0                ? [1, -rotor_pos[0], -rotor_pos[1], z_car_top(cs)] :
+    cs >= 0                ? [2, -rotor_pos[0], rotor_pos[1], z_car_top(cs)] :
     name == "gear_cover"   ? [0, 0, 0, -z_cov_bot] :
     name == "output_shaft" ? [0, -rotor_pos[0], -rotor_pos[1], -out_z0] :
-    name == "valve_spool"  ? [1, 0, 0, z_top] :      // pokrętłem na stole
+    name == "valve_spool"  ? [2, 0, 0, z_top] :      // pokrętłem na stole
     [0, 0, 0, 0];
 
 module print_part(name) {
     t = xf(name);
     translate([t[1], t[2], t[3]])
-        if (t[0] == 1) mirror([0, 0, 1]) asm(name); else asm(name);
+        if (t[0] == 2) rotate([180, 0, 0]) asm(name); else asm(name);
 }
 
 motor_parts = concat(["stator", "rotor", "cover_front", "cover_rear", "shaft"], valve_on ? ["valve_spool"] : []);
@@ -887,6 +937,7 @@ else if (stage_of(part, "planets_") >= 0) planets_plate(stage_of(part, "planets_
 else if (stage_of(part, "planet_pins_") >= 0) planet_pins_plate(stage_of(part, "planet_pins_"));
 else if (stage_of(part, "planet_bushings_") >= 0) planet_bushings_plate(stage_of(part, "planet_bushings_"));
 else if (part == "snap_pins") snap_pins_plate();
+else if (part == "print_seals") seals_plate();
 else if (part == "print_bearings_motor") bearings_plate(d_shaft, bearing_D, bearing_B);
 else if (part == "print_bearings_output") bearings_plate(out_d, out_bearing_D, out_bearing_B);
 else if (part == "vanes_asm") vanes_in_place();

@@ -23,7 +23,7 @@ Skrypt:
    (założenie 19) `valve_spool` (suwak z pokrętłem; `cover_rear` jest wtedy korpusem zaworu);
 4. eksportuje do `stl/zamienniki/` drukowane zamienniki części kupnych do próbnego montażu
    (założenie 18): `snap_pins` (kołki zatrzaskowe zamiast śrub), `print_bearings_motor` i
-   `print_bearings_output` (po 2 łożyska wałeczkowe print-in-place), `planet_pins_k` (sworznie
+   `print_bearings_output` (po 2 łożyska wałeczkowe print-in-place), `print_seals` (uszczelki z TPU 85A), `planet_pins_k` (sworznie
    satelitów), `planet_bushings_k` (tuleje w miejsce HK, tylko gdy satelita ma gniazdo HK);
 5. eksportuje do `asm/` części w położeniu montażowym (łopatki, satelity, części kupne) oraz
    `place.txt` (transformacje „montaż → druk”). Z tego katalogu korzysta zakładka **Podgląd 3D** w GUI;
@@ -40,7 +40,7 @@ openscad-nightly -D 'part="section_mid"' --camera=0,0,120,0,0,0 --projection=o -
 
 `part` = `assembly` | `assembly_cut` | `section_mid` | `section_gear` | `stator` | `rotor` | `vane` | `cover_front` |
 `cover_rear` | `shaft` | `sun_gear` | `planet_gear_k` | `planets_k` | `ring_gear_k` | `carrier_k` | `gear_cover` |
-`output_shaft` | `valve_spool` | `snap_pins` | `print_bearings_motor` | `print_bearings_output` | `planet_pins_k` | `planet_bushings_k`
+`output_shaft` | `valve_spool` | `snap_pins` | `print_bearings_motor` | `print_bearings_output` | `print_seals` | `planet_pins_k` | `planet_bushings_k`
 (k = 1…liczba stopni; `-D gear_stage=k` wybiera stopień dla `section_gear`).
 Części eksportowane są w orientacji do druku (oś Z ‖ oś silnika, łopatka płasko).
 
@@ -132,6 +132,16 @@ Części eksportowane są w orientacji do druku (oś Z ‖ oś silnika, łopatka
       średnicę sworznia i trzyma się na wcisk. Część, na której obraca się satelita (albo drukowana
       tuleja), jest cieńsza o `pp_relief` = 0.3 mm, bo z luzem samego otworu (+0.15 mm) drukowany
       sworzeń się zacina. Drukowane leżąco, ze ścięciem 10 % cieńszej średnicy od spodu.
+    - **Uszczelki z TPU 85A** (`print_seals`): komplet w jednym pliku — 2 O-ringi pokryw, pierścień wału
+      (albo simmering), z zaworem 2 O-ringi suwaka i 2 czołowe A/B. O-ring drukuje się jako pierścień
+      o przekroju CS × CS ze ściętymi narożami 0.2·CS, o tym samym ID: zacisk w rowku taki jak
+      O-ringu (22 % statycznie, 10 % na wale), wypełnienie rowka ≈ 87 %. Simmering → tuleja z wargą
+      45° skierowaną ku komorze (spód z druku do łożyska, otwarta strona wargi do komory), wcisk
+      w gniazdo +0.2 mm, warga z wciskiem 0.5 mm na średnicy wału.
+      Druk: 100 % wypełnienia, warstwa 0.1–0.15 mm, wolno (15–25 mm/s), bez retrakcji albo krótka,
+      przy CS < 1.2 mm dysza 0.2 mm (build to zgłasza). Uszczelki statyczne trzymają niskie ciśnienie
+      prób; na wale TPU ma duże tarcie i szybko się wyciera — przed pracą przy obrotach roboczych
+      wymień na NBR/FKM. Rowki posmaruj smarem silikonowym.
     Zalecenia druku: H2D, PA12-CF albo PETG do prób, dysza 0.4 mm (łożyska lepiej 0.2 mm), bez podpór.
 19. **Zawór LEWO–STOP–PRAWO w tylnej pokrywie** (tylko silnik dwukierunkowy, panel „Zawór
     LEWO–STOP–PRAWO i szybkozłączka”). Dobór liczy pvm-core (`parts::valve`), model tylko go buduje.

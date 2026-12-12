@@ -4,7 +4,7 @@
 
 use egui::{CollapsingHeader, ComboBox, RichText, ScrollArea, Ui, vec2};
 use pvm_core::empirical::{EmpiricalCoeffs, Lubrication, SizeClass};
-use pvm_core::input::{HOSE_SERIES, PortSize, Tank, zeta};
+use pvm_core::input::{HOSE_SERIES, PortSize, Tank, ThreadHand, zeta};
 use pvm_core::parts::valve::{V_PORT_DESIGN, V_PORT_MAX};
 use pvm_core::materials::{HousingMaterial, ShaftSteel};
 use pvm_core::parts::catalog::{BEARINGS, BearingKind, COVER_CS_SERIES};
@@ -186,6 +186,17 @@ pub fn show(
                                 }
                             });
                             before != vi.port
+                        });
+                    changed |= param(ui, "Kierunek gwintu", "thread_hand",
+                        "Kierunek gwintu w gnieździe pod szybkozłączkę. Typowe złączki mają gwint prawy; lewy tylko dla specjalnych złączek LH. Działa po „Przebuduj model”.",
+                        |ui| {
+                            let before = vi.thread_hand;
+                            ui.horizontal(|ui| {
+                                for h in [ThreadHand::Right, ThreadHand::Left] {
+                                    ui.selectable_value(&mut vi.thread_hand, h, h.label());
+                                }
+                            });
+                            before != vi.thread_hand
                         });
                     changed |= param(ui, "Luz gwintu drukowanego", "thread_clearance",
                         "Luz promieniowy gwintu pod metalową szybkozłączkę. Za mały — złączka się zakleszcza, za duży — gwint nie trzyma. Działa po „Przebuduj model”.",

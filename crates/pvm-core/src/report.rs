@@ -380,7 +380,7 @@ pub fn markdown(r: &DesignReport) -> String {
             ("Gniazdo", format!("{} ({}){}", t.size.label(), if t.form == crate::parts::valve::ThreadForm::Bspp { "BSPP 55°" } else { "metryczny 60°" }, if vd.auto { ", dobór AUTO" } else { ", wymuszone" }), "v_port ≤ 25 m/s"),
             ("Q_air przy n_opt (FAD / rzeczywiste)", format!("{:.1} l/min / {:.3} l/s", vd.q_max_fad * 6e4, vd.q_max_actual * 1e3), "wzory 6, 18"),
             ("Prędkość w przelocie", format!("{:.1} m/s (przelot Ø{:.1} mm)", vd.v_port, t.bore * 1e3), "Q_rzecz / (π·d²/4)"),
-            ("Gwint D × P, D₁, długość", format!("{} × {} , {}, {}", mm(t.d_major), mm(t.pitch), mm(vd.thread_minor), mm(t.depth)), "ISO 261 / ISO 228-1"),
+            ("Gwint D × P, D₁, długość, kierunek", format!("{} × {} , {}, {}, {}", mm(t.d_major), mm(t.pitch), mm(vd.thread_minor), mm(t.depth), vd.thread_hand.label()), "ISO 261 / ISO 228-1"),
             ("Luz gwintu / faza 45° / ścianka bossu", format!("{} / {} / {}", mm(vd.thread_clearance), mm(vd.chamfer), mm(vd.boss_wall)), "druk 3D"),
             ("Kanały zaworu, suwak", format!("Ø{:.1} mm, suwak Ø{:.2} mm, port ±{:.1}°", vd.channel_d * 1e3, vd.spool_d * 1e3, vd.port_half_angle_deg), "pole ≥ przelot"),
             ("Kieszeń P→A/B", format!("{} × {} (pole {:.1} mm² ≥ {:.1} mm²)", mm(vd.pocket_h), mm(vd.pocket_depth), vd.pocket_area * 1e6, std::f64::consts::PI * vd.channel_d.powi(2) / 4.0 * 1e6), ""),

@@ -155,6 +155,8 @@ pub struct ValveDesign {
     pub thread_minor: f64,
     /// Luz promieniowy gwintu drukowanego [m].
     pub thread_clearance: f64,
+    /// Kierunek gwintu gniazda.
+    pub thread_hand: crate::input::ThreadHand,
     /// Fazowanie wejścia gwintu 45° (szerokość) [m].
     pub chamfer: f64,
     /// Ścianka bossu wokół gwintu: max(tablica, 0.35·D) [m].
@@ -313,6 +315,7 @@ pub fn design_valve(
         auto,
         thread_minor: port.form.minor_d(port.d_major, port.pitch),
         thread_clearance: input.thread_clearance,
+        thread_hand: input.thread_hand,
         chamfer: (0.6 * port.pitch).max(0.5e-3),
         boss_wall: port.boss_wall.max(0.35 * port.d_major),
         q_max_fad: q * pi_rob,
@@ -359,7 +362,7 @@ mod tests {
     #[test]
     fn valve_sections_not_smaller_than_fitting_bore() {
         for t in PORT_THREADS {
-            let input = ValveInput { enabled: true, port: t.size, thread_clearance: 0.25e-3 };
+            let input = ValveInput { enabled: true, port: t.size, thread_clearance: 0.25e-3, ..Default::default() };
             let mut d = Diagnostics::default();
             let v = design_valve(&input, 1e-6, 1000.0, 0.85, 1.4, 7.0, 70e-3, &mut d);
             let Some(v) = v else { panic!("{:?}: brak doboru", t.size) };

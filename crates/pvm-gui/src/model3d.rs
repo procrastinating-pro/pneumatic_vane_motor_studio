@@ -160,15 +160,30 @@ pub fn load_stl(path: &Path) -> Result<Vec<[V3; 3]>, String> {
 
 // ------------------------------------------------------------------ złożenie
 
-/// (lustro, przesunięcie) z `place.txt`.
-fn read_places(path: &Path) -> Result<HashMap<String, (bool, V3)>, String> {
+/// Odwrócenie części do druku zapisane w `place.txt`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Flip {
+    None,
+    /// `1` — lustro Z (eksporty sprzed poprawki gwintu; zamieniały skrętność).
+    MirrorZ,
+    /// `2` — obrót 180° wokół osi X.
+    RotX,
+}
+
+/// (odwrócenie, przesunięcie) z `place.txt`.
+fn read_places(path: &Path) -> Result<HashMap<String, (Flip, V3)>, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let mut map = HashMap::new();
     for line in text.lines() {
         let f: Vec<&str> = line.split(';').collect();
         if f.len() == 6 && f[0] == "PLACE" {
             let num = |s: &str| s.trim().parse::<f32>().map_err(|e| format!("place.txt: {e}"));
-            map.insert(f[1].to_string(), (f[2].trim() == "1", V3::new(num(f[3])?, num(f[4])?, num(f[5])?)));
+            let flip = match f[2].trim() {
+                "1" => Flip::MirrorZ,
+                "2" => Flip::RotX,
+                _ => Flip::None,
+            };
+            map.insert(f[1].to_string(), (flip, V3::new(num(f[3])?, num(f[4])?, num(f[5])?)));
         }
     }
     Ok(map)
@@ -190,16 +205,21 @@ pub fn load_model(dir: &Path) -> Result<Model, String> {
     let mut names: Vec<&String> = places.keys().collect();
     names.sort();
     for name in names {
-        let Some(&(mirror, t)) = places.get(name) else { continue };
+        let Some(&(flip, t)) = places.get(name) else { continue };
         let tris = load_stl(&dir.join("stl").join(format!("{name}.stl")))?;
-        // montaż = M·(druk − T)
+        // montaż = R⁻¹·(druk − T)
         let inv = |v: V3| {
             let d = v.sub(t);
-            if mirror { V3::new(d.x, d.y, -d.z) } else { d }
+            match flip {
+                Flip::None => d,
+                Flip::MirrorZ => V3::new(d.x, d.y, -d.z),
+                Flip::RotX => V3::new(d.x, -d.y, -d.z),
+            }
         };
+        // lustro odwraca orientację trójkątów, obrót nie
         let tris = tris
             .into_iter()
-            .map(|[a, b, c]| if mirror { [inv(a), inv(c), inv(b)] } else { [inv(a), inv(b), inv(c)] })
+            .map(|[a, b, c]| if flip == Flip::MirrorZ { [inv(a), inv(c), inv(b)] } else { [inv(a), inv(b), inv(c)] })
             .collect();
         parts.push(make_part(name, tris));
     }
@@ -280,10 +300,11 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("pvm_place_{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let p = dir.join("place.txt");
-        let _ = std::fs::write(&p, "PLACE;cover_rear;1;0;0;30.5\nPLACE;rotor;0;0;-2.25;-0.055\n");
+        let _ = std::fs::write(&p, "PLACE;cover_rear;1;0;0;30.5\nPLACE;rotor;0;0;-2.25;-0.055\nPLACE;ring_gear_1;2;0;0;-12.2\n");
         let m = read_places(&p).unwrap_or_default();
-        assert_eq!(m.get("cover_rear"), Some(&(true, V3::new(0.0, 0.0, 30.5))));
-        assert_eq!(m.get("rotor").map(|x| x.0), Some(false));
+        assert_eq!(m.get("cover_rear"), Some(&(Flip::MirrorZ, V3::new(0.0, 0.0, 30.5))));
+        assert_eq!(m.get("rotor").map(|x| x.0), Some(Flip::None));
+        assert_eq!(m.get("ring_gear_1").map(|x| x.0), Some(Flip::RotX));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

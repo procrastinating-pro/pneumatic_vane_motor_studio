@@ -144,6 +144,7 @@ fn valve_params(o: &mut Out, r: &DesignReport) {
     o.num("th_P", f(&|v| v.port.pitch), "gwint: skok P");
     o.num("th_D1", f(&|v| v.thread_minor), "gwint wewnętrzny: D1");
     o.num("th_len", f(&|v| v.port.depth), "długość gwintu w gnieździe");
+    o.int("th_lh", i64::from(r.input.valve.thread_hand == pvm_core::input::ThreadHand::Left), "1 = gwint lewy, 0 = prawy");
     o.num("th_clear", f(&|v| v.thread_clearance), "luz promieniowy gwintu drukowanego (suwak w GUI)");
     o.num("th_chamfer", f(&|v| v.chamfer), "fazowanie wejścia 45°");
     o.num("port_wall", f(&|v| v.boss_wall), "ścianka bossu wokół gwintu");
